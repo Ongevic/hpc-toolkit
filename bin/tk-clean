@@ -64,8 +64,9 @@ DELETE_LIST=()
 newest_mtime() { find "$1" -printf '%T@\n' 2>/dev/null | sort -n | tail -1 | cut -d. -f1; }
 
 for p in "${CANDIDATES[@]}"; do
-  sz=$(du -sk "$p" 2>/dev/null | cut -f1); sz=${sz:-0}
-  mt=$(newest_mtime "$p"); mt=${mt:-$(date +%s)}      # unreadable -> treat as new, keep it
+  sz=$(du -sk "$p" 2>/dev/null | cut -f1) || true; sz=${sz:-0}
+  mt=$(newest_mtime "$p") || mt=""                    # could not read all of it: treat as new
+  mt=${mt:-$(date +%s)}
   age_d=$(( ( $(date +%s) - mt ) / 86400 ))
   total_k=$((total_k + sz))
   reason=""

@@ -43,6 +43,15 @@ def test_clean_keeps_what_a_running_job_touched_deep_inside(kit, scratch):
     assert not (scratch / "old").exists()
 
 
+def test_clean_keeps_a_folder_it_cannot_read_fully(kit, scratch):
+    # e.g. a job removes a file while find is walking: find prints what it saw and fails
+    kit.command("squeue", "")
+    kit.command("find", '/usr/bin/find "$@"; case "$*" in *printf*) exit 1 ;; esac\n')
+    r = kit.tk("clean", "--yes")
+    assert r.returncode == 0 and "total" in r.stdout, "stopped without a message"
+    assert (scratch / "old/deep/f").exists()
+
+
 def test_clean_refuses_when_start_time_is_unreadable(kit, scratch):
     running_since(kit, "Unknown")
     r = kit.tk("clean", "--yes", "--all")
