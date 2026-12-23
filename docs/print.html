@@ -196,6 +196,13 @@ tar -czf "$SLURM_SUBMIT_DIR/outputs/run_$SLURM_JOB_ID.tar.gz" .
 <pre><code class="language-bash">which python
 python --version
 </code></pre>
+<h2 id="conda-or-uv">Conda or uv?</h2>
+<table><thead><tr><th>Your project needs</th><th>Use</th></tr></thead><tbody>
+<tr><td>only Python packages: numpy, pandas, scikit-learn</td><td><strong>uv</strong>: fast, and it records exact versions by itself</td></tr>
+<tr><td>programs too: <code>cdo</code>, <code>nco</code>, <code>gdalinfo</code>, or R</td><td><strong>conda</strong>: uv installs only Python packages</td></tr>
+<tr><td>to work with an existing conda environment</td><td><strong>conda</strong>: stay with it</td></tr>
+</tbody></table>
+<p>Choose one for each project. Do not use uv to install packages into a conda environment. You then have two package managers in one folder, and each breaks what the other installed.</p>
 <h2 id="conda-from-a-file">Conda, from a file</h2>
 <p>Write down what you need in <code>environment.yml</code>:</p>
 <pre><code class="language-yaml">name: climate
@@ -219,19 +226,50 @@ conda env list                                 # what do I have
 <p class="callout-title">One channel, and as little pip as possible</p>
 <p>GDAL, rasterio and netCDF4 depend on shared C libraries. If conda installs one copy and pip another, imports start to fail in strange ways, sometimes weeks later. Take everything from <code>conda-forge</code>. Use pip only for a package conda-forge does not have, and list it under <code>pip:</code> in the same file.</p>
 </blockquote>
-<h2 id="venv-for-pure-python">venv, for pure Python</h2>
-<p>If you only need Python packages and no GDAL or NetCDF tools, the built-in <code>venv</code> is enough:</p>
-<pre><code class="language-bash">python3 -m venv .venv
-source .venv/bin/activate
-pip install numpy pandas
-pip freeze &gt; requirements.txt
+<h2 id="uv-for-python-projects">uv, for Python projects</h2>
+<p>uv does the work of <code>venv</code> and <code>pip</code>, and can also download Python itself. You do not need administrator rights:</p>
+<pre><code class="language-bash">curl -LsSf https://astral.sh/uv/install.sh | sh
 </code></pre>
-<p>To throw it away, delete the <code>.venv</code> folder.</p>
+<p>Open a new terminal. Then, in your project folder:</p>
+<pre><code class="language-bash">uv init --bare --python 3.12       # creates pyproject.toml
+uv add numpy pandas xarray         # installs, and writes it down
+uv run python scripts/run.py       # runs with this project's packages
+uv remove pandas                   # takes it out again
+</code></pre>
+<p>You now have three things:</p>
+<table><thead><tr><th>Name</th><th>What it is</th><th>In git?</th></tr></thead><tbody>
+<tr><td><code>pyproject.toml</code></td><td>the packages you asked for</td><td>yes</td></tr>
+<tr><td><code>uv.lock</code></td><td>the exact version of everything</td><td>yes</td></tr>
+<tr><td><code>.venv/</code></td><td>the packages themselves</td><td>no</td></tr>
+</tbody></table>
+<p>On another computer, one command gives the same versions:</p>
+<pre><code class="language-bash">uv sync --locked
+</code></pre>
+<p>For an old project that has a <code>requirements.txt</code>:</p>
+<pre><code class="language-bash">uv venv --python 3.12
+uv pip install -r requirements.txt
+</code></pre>
+<blockquote class="callout callout-tip">
+<p class="callout-title">If your home folder is small</p>
+<p>uv keeps every download in <code>~/.cache/uv</code>. Put this line in <code>~/.bashrc</code> to move it to the big filesystem:</p>
+<pre><code class="language-bash">export UV_CACHE_DIR=/path/to/work/.cache/uv
+</code></pre>
+<p>Keep your projects on that same filesystem. uv can then link the files instead of copying them.</p>
+</blockquote>
+<blockquote class="callout callout-note">
+<p class="callout-title">rasterio and netCDF4 with uv</p>
+<p>They do install with uv, because the packages bring their own copy of GDAL and NetCDF. You get the Python part only, without <code>gdalinfo</code> or <code>ncdump</code>.</p>
+</blockquote>
+<p>Without uv, the built-in way still works: <code>python3 -m venv .venv</code>, then <code>source .venv/bin/activate</code>, then <code>pip install</code>.</p>
 <h2 id="inside-a-job">Inside a job</h2>
 <p>A job does not always read the same start-up files as your terminal, so <code>conda activate</code> can fail there. The safest way is to use the full path of the environment's Python:</p>
 <pre><code class="language-bash">~/.conda/envs/climate/bin/python scripts/run.py
 </code></pre>
-<p><code>conda env list</code> prints that path. If your script also needs programs from the environment, such as <code>cdo</code>, activate it like this:</p>
+<p><code>conda env list</code> prints that path. For a uv project it is in the project folder:</p>
+<pre><code class="language-bash">/path/to/project/.venv/bin/python scripts/run.py
+</code></pre>
+<p>Run <code>uv sync</code> once on the login node before you submit. In an array, use this path and not <code>uv run</code>: otherwise every task first checks the same environment, and may try to change it at the same moment.</p>
+<p>If your script also needs programs from the environment, such as <code>cdo</code>, activate the conda environment like this:</p>
 <pre><code class="language-bash">source "$(conda info --base)/etc/profile.d/conda.sh"
 conda activate climate
 set -u        # after the activation: some activation scripts use unset variables
@@ -247,6 +285,19 @@ set -u        # after the activation: some activation scripts use unset variable
 <li data-correct="false"><label><input type="radio" name="quiz-1-0"><span>Copy it from a colleague's folder</span></label></li>
 </ul>
 <details class="quiz-answer"><summary>Show answer</summary><p>Add <code>rasterio</code> to environment.yml and update from conda-forge</p></details>
+</div>
+</div>
+<div class="quiz" id="quiz-2">
+<p class="quiz-title">Quiz</p>
+<div class="quiz-q">
+<p class="quiz-question">Your project needs pandas, xarray and the <code>cdo</code> program. What do you use?</p>
+<ul class="quiz-options">
+<li data-correct="false"><label><input type="radio" name="quiz-2-0"><span>uv for pandas and xarray, installed into a conda environment that has cdo</span></label></li>
+<li data-correct="true"><label><input type="radio" name="quiz-2-0"><span>One conda environment with all three</span></label></li>
+<li data-correct="false"><label><input type="radio" name="quiz-2-0"><span>uv for all three</span></label></li>
+<li data-correct="false"><label><input type="radio" name="quiz-2-0"><span>pip in the base environment</span></label></li>
+</ul>
+<details class="quiz-answer"><summary>Show answer</summary><p>One conda environment with all three</p></details>
 </div>
 </div>
 <p>Next: <a href="lessons/04-slurm.html">Slurm: run a job</a>.</p>
