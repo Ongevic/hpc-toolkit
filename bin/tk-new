@@ -1,0 +1,244 @@
+#!/usr/bin/env bash
+# tk-new -- scaffold a project: data tree, home symlink, config, sbatch, env, git.
+#
+#   tk new NAME [--domain DOMAIN] [--env conda|venv|none] [--packages "a b c"]
+#          [--no-git] [--dry-run]
+#
+# Creates the standard layout under TK_DATA_ROOT (never on /home), symlinks it into
+# home, writes a project.yaml and a ready sbatch script, prints the command for the
+# environment, and installs secret-scanning hooks. Layout follows
+# site/lessons/13-layout.md: code+config in git, data/outputs/logs are not.
+set -euo pipefail
+
+TK_ROOT="${TK_ROOT:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+source "$TK_ROOT/lib/site.sh"
+PROJECTS="$TK_DATA_ROOT/projects"
+COMMONS="$TK_DATA_ROOT/data/raw"
+
+NAME=""; DOMAIN="global"; ENVKIND="conda"; PKGS=""; DOGIT=1; DRY=0; INTERACTIVE=0
+while (($#)); do
+  case "$1" in
+    --domain)   DOMAIN="$2"; shift 2 ;;
+    --env)      ENVKIND="$2"; shift 2 ;;
+    --packages) PKGS="$2";    shift 2 ;;
+    --no-git)   DOGIT=0; shift ;;
+    --dry-run)  DRY=1;   shift ;;
+    -i|--interactive) INTERACTIVE=1; shift ;;
+    -h|--help)  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "tk new: unknown flag $1" >&2; exit 1 ;;
+    *)  NAME="$1"; shift ;;
+  esac
+done
+
+# no name given => ask, rather than erroring
+[ -z "$NAME" ] && INTERACTIVE=1
+
+if ((INTERACTIVE)); then
+  _ask()  { if command -v gum >/dev/null 2>&1; then gum input --header "$1" --value "$2"
+            else read -rp "$1 [$2]: " _x; echo "${_x:-$2}"; fi; }
+  _pick() { local h="$1"; shift
+            if command -v gum >/dev/null 2>&1; then gum choose --header "$h" "$@"; return; fi
+            # plain fallback: numbered menu (used to silently pick the first option)
+            local _i=1 _o; echo "$h:" >&2
+            for _o in "$@"; do echo "  $_i) $_o" >&2; _i=$((_i+1)); done
+            read -rp "choose 1-$# [1]: " _x
+            [[ "$_x" =~ ^[0-9]+$ && "$_x" -ge 1 && "$_x" -le $# ]] || _x=1
+            echo "${!_x}"; }
+  _yn()   { if command -v gum >/dev/null 2>&1; then gum confirm "$1" && echo yes || echo no
+            else read -rp "$1 [y/N]: " _x; [[ "$_x" =~ ^[Yy] ]] && echo yes || echo no; fi; }
+
+  command -v gum >/dev/null 2>&1 || echo "(gum not installed - plain prompts)"
+
+  NAME="$(_ask 'Project name' "${NAME:-myproject}")"
+  [ -n "$NAME" ] || { echo "tk new: a name is required" >&2; exit 1; }
+
+  _domains="$(ls "$COMMONS/domains" 2>/dev/null | tr '\n' ' ' || true)"
+  # shellcheck disable=SC2086
+  [ -n "$_domains" ] && DOMAIN="$(_pick 'Study domain (bbox comes from domain.yaml)' $_domains)"
+
+  ENVKIND="$(_pick 'Environment - conda for anything using GDAL/NetCDF' conda venv none)"
+  if [ "$ENVKIND" != none ]; then
+    _preset="$(_pick 'Package set' \
+      'geo: xarray netcdf4 geopandas rasterio rasterstats pandas numpy' \
+      'climate: xarray netcdf4 cftime dask pandas numpy' \
+      'minimal: pandas numpy' \
+      'custom')"
+    case "$_preset" in
+      custom) PKGS="$(_ask 'Packages (space separated)' '')" ;;
+      *)      PKGS="${_preset#*: }" ;;
+    esac
+  fi
+
+  [ "$(_yn 'Initialise git + secret-scanning hooks?')" = yes ] && DOGIT=1 || DOGIT=0
+  [ "$(_yn 'Dry run first (show what would be created)?')" = yes ] && DRY=1 || DRY=0
+fi
+
+[[ "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || {
+  echo "tk new: use only letters, digits, dot, dash and underscore in the name" >&2; exit 1; }
+
+EXCLUDE="$(tk_unsafe_nodes)"
+ROOT="$PROJECTS/$NAME"
+say() { printf '  %s\n' "$*"; }
+run() { if ((DRY)); then echo "  + $*"; else "$@"; fi; }
+
+echo "project  $NAME"
+echo "root     $ROOT"
+echo "home     ~/$NAME -> $ROOT"
+echo "domain   $DOMAIN"
+echo "env      $ENVKIND"
+((DRY)) && echo "(dry run - nothing will be written)"
+echo
+
+[ -e "$ROOT" ] && { echo "refusing: $ROOT already exists" >&2; exit 1; }
+[ -e "$HOME/$NAME" ] || [ -L "$HOME/$NAME" ] && { echo "refusing: ~/$NAME already exists" >&2; exit 1; }
+
+echo "layout"
+run mkdir -p "$ROOT"/{data,scripts,configs,outputs,logs,intermediates,docs}
+say "data scripts configs outputs logs intermediates docs"
+run ln -s "$ROOT" "$HOME/$NAME"
+say "~/$NAME -> $ROOT"
+
+# raw data is referenced, never copied
+for kind in climate geo soil; do run ln -s "$COMMONS/$kind" "$ROOT/data/$kind"; done
+say "data/{climate,geo,soil} -> commons (symlinks, not copies)"
+
+echo
+echo "config"
+if ((DRY)); then
+  echo "  + write $ROOT/configs/project.yaml"
+else
+  cat > "$ROOT/configs/project.yaml" <<YAML
+schema_version: 1
+name: $NAME
+created: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+domain: $DOMAIN
+
+paths:
+  root:      $ROOT
+  data:      $ROOT/data
+  outputs:   $ROOT/outputs
+  logs:      $ROOT/logs
+  scratch:   $TK_SCRATCH/$NAME
+  commons:   $COMMONS
+
+# raw archives are shared and read-only; reference, never copy
+sources:
+  climate:   $COMMONS/climate
+  geo:       $COMMONS/geo
+  soil:      $COMMONS/soil
+  domains:   $COMMONS/domains/$DOMAIN/domain.yaml
+
+slurm:
+  account:   "$TK_SLURM_ACCOUNT"
+  partition: "$TK_DEFAULT_PARTITION"
+  qos:       "$TK_SLURM_QOS"
+  exclude:   "$EXCLUDE"    # nodes where containers fail, from etc/nodes.conf
+
+env:
+  kind:      $ENVKIND
+  packages: [$(echo "$PKGS" | tr ' ' '\n' | sed '/^$/d' | sed 's/.*/"&"/' | paste -sd, -)]
+YAML
+  say "configs/project.yaml"
+fi
+
+echo
+echo "sbatch header"
+if ((DRY)); then
+  echo "  + write $ROOT/scripts/job.sbatch"
+else
+  {
+    echo '#!/bin/bash'
+    [ -n "$TK_SLURM_ACCOUNT" ] && echo "#SBATCH --account=$TK_SLURM_ACCOUNT"
+    [ -n "$TK_SLURM_QOS" ] && echo "#SBATCH --qos=$TK_SLURM_QOS"
+    [ -n "$TK_DEFAULT_PARTITION" ] && echo "#SBATCH --partition=$TK_DEFAULT_PARTITION"
+    [ -n "$EXCLUDE" ] && echo "#SBATCH --exclude=$EXCLUDE"
+    cat <<SBATCH
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=16G
+#SBATCH --time=04:00:00
+#SBATCH --array=0-0%4
+#SBATCH --job-name=$NAME
+#SBATCH --output=$ROOT/logs/%x_%A_%a.out
+
+set -eo pipefail
+source \$HOME/.bashrc
+set -u
+
+module load $TK_CONTAINER_MODULE        # site runtime; never a self-built apptainer
+CONFIG=$ROOT/configs/project.yaml
+
+echo "task \$SLURM_ARRAY_TASK_ID on \$(hostname)  start \$(date)"
+# ... work here ...
+echo "task \$SLURM_ARRAY_TASK_ID DONE \$(date)"
+SBATCH
+  } > "$ROOT/scripts/job.sbatch"
+  chmod +x "$ROOT/scripts/job.sbatch"
+  say "scripts/job.sbatch (logs -> logs/${EXCLUDE:+, $EXCLUDE excluded})"
+fi
+
+echo
+echo "environment"
+case "$ENVKIND" in
+  conda)
+    say "use conda for geospatial/NetCDF stacks (GDAL/PROJ/HDF5 need binaries)"
+    if [ -n "$PKGS" ]; then
+      say "create with:  mamba create -n $NAME -c conda-forge $PKGS"
+    else
+      say "create with:  mamba create -n $NAME -c conda-forge xarray netcdf4 geopandas rasterio"
+    fi
+    ((DRY)) || printf '%s\n' "$PKGS" > "$ROOT/configs/packages.txt"
+    ;;
+  venv)
+    say "venv is fine for pure-python only; anything touching GDAL should use conda"
+    ((DRY)) || { printf '%s\n' $PKGS > "$ROOT/configs/requirements.txt"; \
+                 say "configs/requirements.txt"; }
+    ;;
+  none) say "skipped" ;;
+esac
+
+echo
+echo "git"
+if ((DOGIT)) && ((!DRY)); then
+  git -C "$ROOT" init -q 2>/dev/null || true
+  cat > "$ROOT/.gitignore" <<'GI'
+# data and products live outside git
+data/
+outputs/
+logs/
+intermediates/
+*.nc
+*.tif
+*.parquet
+*.db
+__pycache__/
+.ipynb_checkpoints/
+# secrets
+.env
+.secrets
+*.key
+GI
+  cat > "$ROOT/README.md" <<MD
+# $NAME
+
+Created $(date -u +%Y-%m-%d) with \`tk new\`.
+
+- **Canonical**: \`configs/\`, \`scripts/\` (in git)
+- **Regenerable**: \`outputs/\`, \`intermediates/\`, \`logs/\` (not in git)
+- **Raw data**: symlinks into \`$COMMONS\` - shared, read-only, never copied
+
+Run: \`sbatch scripts/job.sbatch\`
+MD
+  "$TK_ROOT/bin/tk-secrets" install "$ROOT" >/dev/null 2>&1 \
+    && say "git init + .gitignore + secret-scanning hooks" \
+    || say "git init + .gitignore (run 'tk secrets setup' to add hooks)"
+elif ((DOGIT)); then
+  echo "  + git init, .gitignore, README.md, secret hooks"
+fi
+
+echo
+if ((DRY)); then echo "dry run complete - nothing written"; else
+  echo "done. next:"
+  echo "  cd ~/$NAME"
+  echo "  tk peek data/climate/... # inspect an input"
+  echo "  sbatch scripts/job.sbatch"
+fi

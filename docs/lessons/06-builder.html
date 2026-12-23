@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en" class="book-light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="mdforge">
+<title>Job script builder | HPC Guide and Toolkit</title>
+<script>(function(){var ok=['light','rust','coal','navy','ayu'],t=null,m=/[?&]theme=(\w+)/.exec(location.search);if(m&&ok.indexOf(m[1])>=0)t=m[1];else{try{t=localStorage.getItem('mdforge-theme')}catch(e){}}if(ok.indexOf(t)<0)t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';document.documentElement.className='book-'+t})();</script>
+<link rel="stylesheet" href="../assets/mdforge.css">
+</head>
+<body class="kind-course theme-course">
+<input type="checkbox" id="sidebar-toggle-anchor" class="hidden" aria-hidden="true">
+<script>(function(){var v=null;if(document.documentElement.clientWidth>=1080){try{v=localStorage.getItem('mdforge-sidebar')}catch(e){}v=v||'visible'}else{v='hidden'}document.body.classList.add('sidebar-'+v);var a=document.getElementById('sidebar-toggle-anchor');if(a)a.checked=v==='visible'})();</script>
+<nav id="sidebar" class="sidebar" aria-label="Table of contents">
+<div class="sidebar-scrollbox">
+<div class="course-progress"><span class="txt"></span><div class="bar"><span></span></div></div>
+<ol class="chapter">
+<li class="chapter-item d0"><a href="../index.html" data-rel="index.md">Home</a></li>
+<li class="spacer"></li>
+<li class="part-title">Use a cluster</li>
+<li class="chapter-item d0"><a href="01-shell.html" data-rel="lessons/01-shell.md"><strong aria-hidden="true">1.</strong> First steps in the shell</a></li>
+<li class="chapter-item d0"><a href="02-data.html" data-rel="lessons/02-data.md"><strong aria-hidden="true">2.</strong> Move and store data</a></li>
+<li class="chapter-item d0"><a href="03-environments.html" data-rel="lessons/03-environments.md"><strong aria-hidden="true">3.</strong> Environments</a></li>
+<li class="chapter-item d0"><a href="04-slurm.html" data-rel="lessons/04-slurm.md"><strong aria-hidden="true">4.</strong> Slurm: run a job</a></li>
+<li class="chapter-item d0"><a href="05-arrays.html" data-rel="lessons/05-arrays.md"><strong aria-hidden="true">5.</strong> Many jobs: arrays and sizing</a></li>
+<li class="chapter-item d0"><a href="06-builder.html" data-rel="lessons/06-builder.md" class="active"><strong aria-hidden="true">6.</strong> Job script builder</a></li>
+<li class="spacer"></li>
+<li class="part-title">The tk toolkit</li>
+<li class="chapter-item d0"><a href="07-install.html" data-rel="lessons/07-install.md"><strong aria-hidden="true">7.</strong> Install and settings</a></li>
+<li class="chapter-item d0"><a href="08-job-loop.html" data-rel="lessons/08-job-loop.md"><strong aria-hidden="true">8.</strong> The daily job loop</a></li>
+<li class="chapter-item d0"><a href="09-nodes-and-containers.html" data-rel="lessons/09-nodes-and-containers.md"><strong aria-hidden="true">9.</strong> Nodes and containers</a></li>
+<li class="chapter-item d0"><a href="10-climate-files.html" data-rel="lessons/10-climate-files.md"><strong aria-hidden="true">10.</strong> Check climate files</a></li>
+<li class="chapter-item d0"><a href="11-projects.html" data-rel="lessons/11-projects.md"><strong aria-hidden="true">11.</strong> Projects, cleaning and pushing</a></li>
+<li class="spacer"></li>
+<li class="part-title">Crop models at scale</li>
+<li class="chapter-item d0"><a href="12-crop-models.html" data-rel="lessons/12-crop-models.md"><strong aria-hidden="true">12.</strong> Run thousands of simulations</a></li>
+<li class="spacer"></li>
+<li class="part-title">Look it up</li>
+<li class="chapter-item d0"><a href="13-layout.html" data-rel="lessons/13-layout.md"><strong aria-hidden="true">13.</strong> Folder layout</a></li>
+<li class="chapter-item d0"><a href="14-failures.html" data-rel="lessons/14-failures.md"><strong aria-hidden="true">14.</strong> When something fails</a></li>
+<li class="chapter-item d0"><a href="15-map-your-cluster.html" data-rel="lessons/15-map-your-cluster.md"><strong aria-hidden="true">15.</strong> Map your own cluster</a></li>
+<li class="chapter-item d0"><a href="16-edit.html" data-rel="lessons/16-edit.md"><strong aria-hidden="true">16.</strong> Edit this site</a></li>
+</ol>
+</div>
+</nav>
+<div id="page-wrapper" class="page-wrapper">
+<div class="page">
+<div id="menu-bar" class="menu-bar">
+<div class="left-buttons">
+<label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Show or hide the chapters" aria-label="Show or hide the chapters" tabindex="0"><svg viewBox="0 0 448 512" aria-hidden="true"><path d="M0 96c0-17.7 14.3-32 32-32h384c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zm0 160c0-17.7 14.3-32 32-32h384c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zm448 160c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32h384c17.7 0 32 14.3 32 32z"/></svg></label>
+<button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 576 512" aria-hidden="true"><path d="M339.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L568.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S517.7-4.4 499.1 9.6L262.4 187.2c-24 18-38.2 46.1-38.4 76.1l115.3 103.8zm-19.8 25.4L199.5 284.4c-53.2 2.6-95.5 46.5-95.5 100.4 0 3.9.2 7.7.6 11.4.4 3.9-2.5 7.7-6.4 7.7H80c-17.7 0-32 14.3-32 32s14.3 32 32 32h104c58 0 105-46.7 105.5-104.6l30-34.8z"/></svg></button>
+<ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu"><li role="none"><button role="menuitem" class="theme" id="theme-light">Light</button></li><li role="none"><button role="menuitem" class="theme" id="theme-rust">Rust</button></li><li role="none"><button role="menuitem" class="theme" id="theme-coal">Coal</button></li><li role="none"><button role="menuitem" class="theme" id="theme-navy">Navy</button></li><li role="none"><button role="menuitem" class="theme" id="theme-ayu">Ayu</button></li></ul>
+<button id="search-toggle" class="icon-button" type="button" title="Search (s)" aria-label="Search" aria-expanded="false"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M416 208c0 45.9-14.9 88.3-40 122.7l126.6 126.7c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0s208 93.1 208 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z"/></svg></button>
+</div>
+<h1 class="menu-title"><a href="../index.html">HPC Guide and Toolkit</a></h1>
+<div class="right-buttons">
+<a class="icon-button" href="../print.html" title="Print this course" aria-label="Print this course"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64h226.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zm256 352v32 64H128v-64-16-16h256zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32h32v64c0 35.3 28.7 64 64 64h256c35.3 0 64-28.7 64-64v-64zm-16-136a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg></a>
+</div>
+</div>
+<div id="search-wrapper" class="hidden"><div class="search"><input id="search" type="search" placeholder="Search this course…" aria-label="Search"><div id="search-results"></div></div></div>
+<div id="content" class="content">
+<main>
+<article>
+<h1 id="job-script-builder">Job script builder</h1>
+<p class="reading-time">1 min read &middot; 72 words</p>
+
+<p>Fill in the form and copy the script. Everything happens in your browser, and nothing is sent anywhere.</p>
+<div id="sbatch-builder"><noscript>The builder needs JavaScript.</noscript></div>
+<script src="../builder/builder.js"></script>
+<p>The names here are examples. Use the partition and account of your own cluster (<a href="15-map-your-cluster.html">how to find them</a>). Leave a box empty to leave out the line.</p>
+<p>With the toolkit installed, <code>tk job</code> asks the same questions in the terminal and fills in your cluster's names.</p>
+<p>Next: <a href="07-install.html">Install and settings</a>.</p>
+<button type="button" class="mark-done">Mark as complete</button>
+</article>
+<nav class="nav-wrapper" aria-label="Chapter navigation">
+<a rel="prev" href="05-arrays.html" class="mobile-nav-chapters previous" title="Previous chapter: Many jobs: arrays and sizing" aria-label="Previous chapter"><svg viewBox="0 0 320 512" aria-hidden="true"><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256l137.3-137.4c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></a>
+<a rel="next" href="07-install.html" class="mobile-nav-chapters next" title="Next chapter: Install and settings" aria-label="Next chapter"><svg viewBox="0 0 320 512" aria-hidden="true"><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></a>
+</nav>
+</main>
+</div>
+<nav class="nav-wide-wrapper" aria-label="Chapter navigation">
+<a href="05-arrays.html" class="nav-chapters previous" title="Previous chapter: Many jobs: arrays and sizing" aria-label="Previous chapter"><svg viewBox="0 0 320 512" aria-hidden="true"><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256l137.3-137.4c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></a>
+<a href="07-install.html" class="nav-chapters next" title="Next chapter: Install and settings" aria-label="Next chapter"><svg viewBox="0 0 320 512" aria-hidden="true"><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></a>
+</nav>
+</div>
+</div>
+<script>window.MDFORGE_ROOT="../";window.MDFORGE_SITE="hpc-guide-and-toolkit";</script>
+<script>
+(function () {
+  var root = window.MDFORGE_ROOT || "", data = window.MDFORGE_SEARCH || null, loading = false;
+  var input = document.getElementById("search"), out = document.getElementById("search-results");
+  if (!input || !out) return;
+  function esc(s) { return s.replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;"}[c]; }); }
+  function run() {
+    var q = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!q.length || !data) { out.innerHTML = ""; return; }
+    var hits = data.map(function (d) {
+      var t = d.title.toLowerCase(), b = d.text.toLowerCase(), s = 0;
+      for (var i = 0; i < q.length; i++) {
+        var w = q[i], ti = t.indexOf(w), bi = b.indexOf(w);
+        if (ti < 0 && bi < 0) return null;
+        s += (ti >= 0 ? 5 : 0) + (bi >= 0 ? 1 : 0) + b.split(w).length / 50;
+      }
+      var p = Math.max(0, b.indexOf(q[0]) - 40);
+      return { d: d, s: s, snip: d.text.substr(p, 110) };
+    }).filter(Boolean).sort(function (a, b) { return b.s - a.s; }).slice(0, 12);
+    out.innerHTML = hits.length ? hits.map(function (h) {
+      return '<a href="' + root + h.d.url + '">' + esc(h.d.title) + "<small>" + esc(h.snip) + "</small></a>";
+    }).join("") : '<a>No results</a>';
+  }
+  // The index ships as search-index.js (assigns window.MDFORGE_SEARCH) so search also works when
+  // the site is opened straight from disk (file://), where fetch() of a JSON file is blocked.
+  // search.json stays as a fallback for http servers.
+  function fromJson() {
+    fetch(root + "search.json").then(function (r) { return r.json(); }).then(function (j) { data = j; run(); })
+      .catch(function () { out.innerHTML = "<a>Search index could not be loaded</a>"; });
+  }
+  function load() {
+    if (data || loading) return;
+    loading = true;
+    var s = document.createElement("script");
+    s.src = root + "search-index.js";
+    s.onload = function () { data = window.MDFORGE_SEARCH || null; if (data) run(); else fromJson(); };
+    s.onerror = fromJson;
+    document.head.appendChild(s);
+  }
+  input.addEventListener("focus", load);
+  input.addEventListener("input", function () { load(); run(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && document.activeElement !== input) { e.preventDefault(); input.focus(); }
+    if (e.key === "Escape") { input.value = ""; out.innerHTML = ""; }
+  });
+})();
+</script>
+<script>
+(function () {
+  // mdBook-like chrome: sidebar toggle, theme picker, search toggle, keyboard arrows,
+  // completion marks and progress. Everything is kept in localStorage (works on file://).
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  var html = document.documentElement, body = document.body;
+
+  // Sidebar
+  var anchor = document.getElementById("sidebar-toggle-anchor");
+  function sidebar(show, keep) {
+    body.classList.toggle("sidebar-visible", show);
+    body.classList.toggle("sidebar-hidden", !show);
+    if (anchor) anchor.checked = show;
+    if (keep) put("mdforge-sidebar", show ? "visible" : "hidden");
+  }
+  if (anchor) anchor.addEventListener("change", function () { sidebar(anchor.checked, true); });
+  var toggle = document.getElementById("sidebar-toggle");
+  if (toggle) toggle.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sidebar(!anchor.checked, true); } });
+  // On small screens a tap on the page closes the open sidebar.
+  var wrapper = document.getElementById("page-wrapper");
+  if (wrapper) wrapper.addEventListener("click", function () { if (window.innerWidth < 1080 && body.classList.contains("sidebar-visible")) sidebar(false, false); });
+
+  // Themes
+  var themes = ["light", "rust", "coal", "navy", "ayu"];
+  var popup = document.getElementById("theme-list"), tbtn = document.getElementById("theme-toggle");
+  function current() { var m = /book-(\w+)/.exec(html.className); return m ? m[1] : "light"; }
+  function mark() { [].forEach.call(document.querySelectorAll(".theme-popup .theme"), function (b) { b.classList.toggle("selected", b.id === "theme-" + current()); }); }
+  function setTheme(t) { if (themes.indexOf(t) < 0) return; html.className = html.className.replace(/book-\w+/, "book-" + t); put("mdforge-theme", t); mark(); }
+  function showPopup(open) { if (!popup) return; popup.classList.toggle("open", open); if (tbtn) tbtn.setAttribute("aria-expanded", open ? "true" : "false"); }
+  if (tbtn) tbtn.addEventListener("click", function (e) { e.stopPropagation(); showPopup(!popup.classList.contains("open")); });
+  if (popup) popup.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest(".theme") : null;
+    if (b) { setTheme(b.id.replace("theme-", "")); showPopup(false); }
+  });
+  document.addEventListener("click", function (e) { if (popup && !popup.contains(e.target)) showPopup(false); });
+  mark();
+
+  // Search bar: the icon or the s or / key opens it.
+  var sw = document.getElementById("search-wrapper"), sbtn = document.getElementById("search-toggle"), sin = document.getElementById("search");
+  function search(open) {
+    if (!sw) return;
+    sw.classList.toggle("hidden", !open);
+    if (sbtn) sbtn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open && sin) { sin.focus(); sin.dispatchEvent(new Event("focus")); }
+  }
+  if (sbtn) sbtn.addEventListener("click", function () { search(sw.classList.contains("hidden")); });
+
+  // Keys: arrows move between chapters, s or / opens search, Escape closes it.
+  document.addEventListener("keydown", function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    var t = e.target && e.target.tagName;
+    if (t === "INPUT" || t === "TEXTAREA") { if (e.key === "Escape") search(false); return; }
+    if (e.key === "s" || e.key === "S" || e.key === "/") { e.preventDefault(); search(true); return; }
+    var go = e.key === "ArrowLeft" ? document.querySelector("a[rel=prev]") : e.key === "ArrowRight" ? document.querySelector("a[rel=next]") : null;
+    if (go) { e.preventDefault(); location.href = go.href; }
+  });
+
+  // Border under the menu bar once the page scrolls.
+  var bar = document.getElementById("menu-bar");
+  function bordered() { if (bar) bar.classList.toggle("bordered", window.scrollY > 0); }
+  window.addEventListener("scroll", bordered, { passive: true }); bordered();
+
+  // Completion marks and progress.
+  var side = document.getElementById("sidebar");
+  if (!side) return;
+  var key = "mdforge:" + (window.MDFORGE_SITE || "site");
+  function load(name) { try { return JSON.parse(get(key + ":" + name) || "{}"); } catch (e) { return {}; } }
+  var links = [].slice.call(side.querySelectorAll(".chapter a[data-rel]"));
+  var here = links.filter(function (a) { return a.classList.contains("active"); })[0];
+  var done = load("done");
+  function id(a) { return a.getAttribute("data-rel") || a.getAttribute("href"); }
+  function paint() {
+    var n = 0;
+    links.forEach(function (a) { var d = !!done[id(a)]; a.classList.toggle("done", d); if (d) n++; });
+    var p = document.querySelector(".course-progress");
+    if (p) {
+      p.querySelector(".txt").textContent = n + " of " + links.length + " lessons done";
+      p.querySelector(".bar > span").style.width = (links.length ? (100 * n / links.length) : 0) + "%";
+    }
+    var btn = document.querySelector(".mark-done");
+    if (btn && here) { var d2 = !!done[id(here)]; btn.classList.toggle("is-done", d2); btn.textContent = d2 ? "✓ Completed" : "Mark as complete"; }
+  }
+  var btn = document.querySelector(".mark-done");
+  if (btn && here) btn.addEventListener("click", function () {
+    var k = id(here); if (done[k]) delete done[k]; else done[k] = 1;
+    put(key + ":done", JSON.stringify(done)); paint();
+  });
+  // Keep the sidebar where it was when moving between pages; else show the current chapter.
+  var box = side.querySelector(".sidebar-scrollbox"), sk = "mdforge-sidebar-scroll";
+  box.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("a")) { try { sessionStorage.setItem(sk, box.scrollTop); } catch (x) {} } }, { passive: true });
+  var top = null; try { top = sessionStorage.getItem(sk); sessionStorage.removeItem(sk); } catch (x) {}
+  if (top) box.scrollTop = +top; else if (here) { try { here.scrollIntoView({ block: "center" }); } catch (x) {} }
+  paint();
+})();
+</script>
+</body>
+</html>

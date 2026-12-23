@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Inspect a raw data file fast: NetCDF, CSV, or raster, with physical sanity checks.
+
+Answers the questions you actually ask of a new file: what variables, what grid,
+what time span, what units -- and whether the values are physically plausible for
+a crop/climate driver. The sanity checks exist because mislabelled radiation
+(W m-2 vs MJ m-2 d-1) and ET sitting in a precipitation column both pass ordinary
+unit checks and silently produce wrong yields.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+# plausible daily ranges for common crop-model drivers
+BOUNDS = {
+    "pr":      (0, 500,  "mm/day",      "precipitation"),
+    "prcp":    (0, 500,  "mm/day",      "precipitation"),
+    "rsds":    (0, 45,   "MJ/m2/day",   "solar radiation"),
+    "srad":    (0, 45,   "MJ/m2/day",   "solar radiation"),
+    "tas":     (-60, 60, "degC",        "mean temperature"),
+    "tasmax":  (-60, 65, "degC",        "max temperature"),
+    "tasmin":  (-70, 50, "degC",        "min temperature"),
+}
+
+
+def note_units(name: str, vmin: float, vmax: float, units: str) -> list[str]:
+    n, u = name.lower(), (units or "").lower()
+    out = []
+    if n in ("rsds", "srad"):
+        if vmax > 100:
+            out.append(f"!! max {vmax:.1f} looks like W m-2, not MJ m-2 d-1 "
+                       f"(x0.0864 to convert). Read as MJ, the crop gets about "
+                       f"11.6x too much light.")
+        elif vmax < 50 and "w m-2" in u.replace("/", " ").replace("**", ""):
+            out.append(f"!! header says {units} but values peak at {vmax:.1f} -- "
+                       f"these are already MJ m-2 d-1. Do NOT apply x0.0864: it "
+                       f"would leave the crop about 11.6x too dark.")
+    if n in ("pr", "prcp") and vmax < 1.0 and vmax > 0:
+        out.append(f"!! max {vmax:.2e} is tiny -- likely kg m-2 s-1 flux "
+                   f"(x86400 for mm/day).")
+    if n.startswith("tas") and vmin > 100:
+        out.append("!! values > 100 -- probably Kelvin (-273.15 for degC).")
+    return out
+
+
+def peek_netcdf(path: Path, full: bool) -> int:
+    import numpy as np
+    import xarray as xr
+
+    with xr.open_dataset(path) as ds:
+        print(f"  format   NetCDF   size {path.stat().st_size/1e6:.2f} MB")
+        print(f"  dims     {dict(ds.sizes)}")
+
+        for c in ("time", "lat", "lon", "latitude", "longitude"):
+            if c in ds.coords:
+                v = ds[c]
+                if c == "time":
+                    t = v.values
+                    cal = v.encoding.get("calendar", "standard")
+                    print(f"  time     {len(t)} steps  {str(t[0])[:10]} .. "
+                          f"{str(t[-1])[:10]}  calendar={cal}")
+                    if cal in ("noleap", "365_day", "360_day"):
+                        print(f"           note: {cal} calendar -- crop models "
+                              f"expecting real dates need conversion")
+                else:
+                    a = v.values
+                    step = abs(float(a[1] - a[0])) if a.size > 1 else float("nan")
+                    print(f"  {c:8s} {a.size:5d} pts  {float(a.min()):8.3f} .. "
+                          f"{float(a.max()):8.3f}  step {step:.4f}")
+
+        print("  variables")
+        for name, da in ds.data_vars.items():
+            units = da.attrs.get("units", "")
+            try:
+                vals = da.values
+                vmin, vmax = float(np.nanmin(vals)), float(np.nanmax(vals))
+                vmean = float(np.nanmean(vals))
+                nan_pct = 100.0 * float(np.isnan(vals).sum()) / max(vals.size, 1)
+                print(f"    {name:10s} {str(da.dims):28s} units={units or '-':12s}")
+                print(f"      min {vmin:12.4f}  mean {vmean:12.4f}  "
+                      f"max {vmax:12.4f}  nan {nan_pct:.1f}%")
+                for w in note_units(name, vmin, vmax, units):
+                    print(f"      {w}")
+                b = BOUNDS.get(name.lower())
+                if b and (vmin < b[0] or vmax > b[1]):
+                    print(f"      !! outside plausible {b[3]} range "
+                          f"[{b[0]}, {b[1]}] {b[2]}")
+            except Exception as exc:  # noqa: BLE001
+                print(f"    {name:10s} (could not summarise: {exc})")
+
+        if full:
+            print("\n  global attributes")
+            for k, v in ds.attrs.items():
+                print(f"    {k}: {str(v)[:100]}")
+    return 0
+
+
+def peek_table(path: Path, full: bool) -> int:
+    import pandas as pd
+
+    sep = "\t" if path.suffix.lower() in (".tsv", ".tab") else ","
+    df = pd.read_csv(path, sep=sep, nrows=None if full else 50000)
+    print(f"  format   table    size {path.stat().st_size/1e6:.2f} MB")
+    print(f"  shape    {df.shape[0]} rows x {df.shape[1]} cols"
+          f"{'' if full else '  (first 50k rows)'}")
+    print(f"  columns  {', '.join(map(str, df.columns[:25]))}")
+    print()
+    with pd.option_context("display.width", 120, "display.max_columns", 20):
+        print(df.describe(include="all").T[["count", "mean", "min", "max"]]
+              if df.select_dtypes("number").shape[1] else df.head())
+    return 0
+
+
+def peek_raster(path: Path, full: bool) -> int:
+    import numpy as np
+    import rasterio
+
+    with rasterio.open(path) as src:
+        print(f"  format   raster   size {path.stat().st_size/1e6:.2f} MB")
+        print(f"  driver   {src.driver}   crs {src.crs}")
+        print(f"  shape    {src.height} x {src.width}   bands {src.count}")
+        print(f"  bounds   {src.bounds}")
+        print(f"  res      {src.res}")
+        band = src.read(1, masked=True)
+        print(f"  band1    min {float(band.min()):.4f}  mean {float(band.mean()):.4f}"
+              f"  max {float(band.max()):.4f}  nodata {src.nodata}")
+        if np.ma.is_masked(band):
+            print(f"           masked {100.0*band.mask.sum()/band.size:.1f}%")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("path", type=Path, nargs="+", help="file(s) to inspect")
+    ap.add_argument("--full", action="store_true",
+                    help="read the whole table / print global attributes")
+    args = ap.parse_args()
+
+    rc = 0
+    for p in args.path:
+        print(f"\n{p}")
+        if not p.exists():
+            print("  !! not found")
+            rc = 1
+            continue
+        try:
+            s = p.suffix.lower()
+            if s in (".nc", ".nc4", ".cdf", ".netcdf"):
+                rc |= peek_netcdf(p, args.full)
+            elif s in (".csv", ".tsv", ".tab", ".txt"):
+                rc |= peek_table(p, args.full)
+            elif s in (".tif", ".tiff", ".vrt", ".img", ".asc"):
+                rc |= peek_raster(p, args.full)
+            else:
+                try:
+                    rc |= peek_netcdf(p, args.full)
+                except Exception:
+                    rc |= peek_table(p, args.full)
+        except Exception as exc:  # noqa: BLE001
+            print(f"  !! {type(exc).__name__}: {exc}")
+            rc = 1
+    print()
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

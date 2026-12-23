@@ -1,0 +1,12 @@
+cheat	this page: the day-to-day commands
+nodes	who is free now + which nodes can run containers
+job	build a Slurm script by answering questions
+new	scaffold a new project (interactive)
+peek	look inside a data file + sanity-check the values
+climate	merge / daily / shift climate files (without CDO)
+queue	your jobs, with pending reasons (--watch to refresh)
+why	why is my job pending? plain words + the fix
+log	show / follow a job's log (tk log JOBID -f)
+kill	inspect and stop stuck jobs / runaway processes
+clean	reclaim scratch safely (dry run by default)
+push	secret-scan then push to GitHub

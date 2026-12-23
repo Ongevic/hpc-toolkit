@@ -1,0 +1,14 @@
+# Copy to etc/site.conf and edit. etc/site.conf is git-ignored: your account name,
+# paths and node names stay on your cluster. Environment variables win over this file.
+
+: "${TK_DATA_ROOT:=/path/to/parallel-fs/$USER}"
+: "${TK_SLURM_ACCOUNT:=my_account}"
+: "${TK_SLURM_QOS:=normal}"
+: "${TK_SLURM_PARTITIONS:=cpu gpu}"
+: "${TK_CONTAINER_MODULE:=singularity}"
+
+# Node names are built as prefix + two digits: "nodeinfo 7" -> node07
+: "${TK_NODE_PREFIX:=node}"
+
+# Python with xarray, netcdf4, dask, pandas and rasterio (default: python3 on PATH)
+# : "${TK_PYTHON:=$HOME/.conda/envs/geo/bin/python}"

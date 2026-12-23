@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# tk-cheat -- the day-to-day commands, on one screen. No memorising required.
+set -euo pipefail
+
+b=$'\033[1m'; c=$'\033[1;36m'; g=$'\033[1;32m'; d=$'\033[2m'; o=$'\033[0m'
+[ -t 1 ] || { b=""; c=""; g=""; d=""; o=""; }
+
+cat <<EOF
+${c}EVERY DAY${o}
+  ${g}source ~/.bashrc${o}          reload your shell after any config change
+                            ${d}(needed once after tk was installed; new logins are automatic)${o}
+  ${g}tk${o}                        the commands you use
+  ${g}tk all${o}                    every command, when you need something unusual
+  ${g}tk cheat${o}                  this page
+
+${c}LOOK AT A FILE BEFORE TRUSTING IT${o}
+  ${g}tk peek FILE.nc${o}           variables, grid, time span + physical sanity check
+  ${g}tk peek *.nc${o}              several at once
+                            ${d}catches: radiation in W m-2 vs MJ m-2 d-1, rain as${o}
+                            ${d}kg m-2 s-1, Kelvin temps, noleap calendars${o}
+
+${c}JOBS${o}
+  ${g}tk submit job.sbatch${o}      sbatch + creates logs/ first (Slurm won't, job dies silently)
+  ${g}tk queue${o}                  your jobs + pending reasons  ${d}(--watch to refresh)${o}
+  ${g}tk why JOBID${o}              why is it pending? plain words + the fix
+  ${g}tk log JOBID -f${o}           follow its output  ${d}(-e stderr, JOBID_3 one array task)${o}
+  ${g}tk eff JOBID${o}              CPU/memory used vs requested -> right-size the next one
+  ${g}tk recent --failed${o}        what failed in the last 24h
+  ${g}tk kill job JOBID${o}         stop a job
+  ${g}nodefree${o}                  which nodes are idle
+  ${d}JOBID can be left out: it defaults to your most recent job${o}
+  ${d}container jobs: add the --exclude line from 'tk nodes'; logs go in logs/, not scripts/${o}
+
+${c}NEW PROJECT${o}
+  ${g}tk new NAME --dry-run${o}     see what it would create
+  ${g}tk new NAME${o}               data tree + ~/NAME symlink + project.yaml
+                            ${d}+ sbatch header + .gitignore + secret hooks${o}
+
+${c}CLIMATE FILES${o}
+  ${g}tk climate recipes${o}        CDO -> tk cheatsheet (what each old command maps to)
+  ${g}tk climate merge -o OUT IN...${o}       join files over time
+  ${g}tk climate daily --how mean -o OUT IN${o}  hourly -> daily
+  ${g}tk clip_to_domain.py --help${o}         cut a global file to your region
+
+${c}GIT / GITHUB${o}
+  ${g}tk push -m "message"${o}      scan for secrets, then push (refuses main, never forces)
+  ${g}tk secrets scan .${o}         check before you share anything
+  ${g}glow README.md${o}            read markdown nicely in the terminal
+
+${c}WHERE THINGS LIVE${o}
+  ${g}\$TK_DATA_ROOT/data/raw${o}  shared raw data, read-only
+  ${g}~/PROJECT${o}       -> \$TK_DATA_ROOT/projects/PROJECT
+  ${d}/home is small and shared - keep bulk data on the parallel filesystem${o}
+
+${c}IF SOMETHING WILL NOT DELETE${o}
+  ${g}Permission denied${o}   -> ${b}chmod -R u+w DIR${o} first (dir needs write, not the file)
+  ${g}Operation not permitted${o} -> you are ${b}not the owner${o}; chmod will never help
+EOF

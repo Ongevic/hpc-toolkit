@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# tk -- one entry point for the toolkit.
+#
+#   tk                 the commands you actually use (curated, etc/core.tsv)
+#   tk all             every command, grouped (generated, etc/commands.tsv)
+#   tk cheat           day-to-day cheatsheet
+#   tk <cmd> [args]    run a command (bin/tk-<cmd> or bin/<cmd>)
+#   tk help <cmd>      that command's own --help
+#   tk index --rebuild regenerate the full index
+#
+# The short list is deliberate: you should not need to know every command to get
+# work done. `tk all` is there for the day you need something unusual.
+set -euo pipefail
+
+TK_ROOT="${TK_ROOT:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+export TK_ROOT
+source "$TK_ROOT/lib/site.sh"
+BIN="$TK_ROOT/bin"
+INDEX="$TK_ROOT/etc/commands.tsv"
+CORE="$TK_ROOT/etc/core.tsv"
+PY="${TK_PYTHON:-python3}"
+
+c_hdr=$'\033[1;36m'; c_cmd=$'\033[1;32m'; c_dim=$'\033[2m'; c_off=$'\033[0m'
+[ -t 1 ] || { c_hdr=""; c_cmd=""; c_dim=""; c_off=""; }
+
+usage_core() {
+  printf '%s\n' "${c_hdr}tk${c_off} - research toolkit"
+  echo
+  if [ -f "$CORE" ]; then
+    while IFS=$'\t' read -r name desc; do
+      [ -z "${name:-}" ] && continue
+      printf '  %s%-20s%s %s\n' "$c_cmd" "$name" "$c_off" "$desc"
+    done < "$CORE"
+  else
+    echo "  (no core list - run: tk all)"
+  fi
+  echo
+  printf '  %s\n' "${c_dim}tk cheat   day-to-day cheatsheet${c_off}"
+  local n; n="$( (ls "$BIN" | grep -vE '^tk$|^tk-index$|\.bak|~$|__pycache__|\.pyc$') 2>/dev/null | wc -l)"
+  printf '  %s\n' "${c_dim}tk all     every command (${n// /})${c_off}"
+  printf '  %s\n' "${c_dim}tk help X  help for command X${c_off}"
+}
+
+usage_all() {
+  printf '%s\n' "${c_hdr}tk - all commands${c_off}"
+  [ -f "$INDEX" ] || { echo "  (no index - run: tk index --rebuild)"; return; }
+  local last=""
+  while IFS=$'\t' read -r group name desc; do
+    [ -z "${name:-}" ] && continue
+    if [ "$group" != "$last" ]; then
+      echo; printf '%s\n' "${c_hdr}${group}${c_off}"; last="$group"
+    fi
+    printf '  %s%-22s%s %s\n' "$c_cmd" "$name" "$c_off" "${desc:0:62}"
+  done < <(sort -t$'\t' -k1,1 -k2,2 "$INDEX")
+  echo
+  printf '  %s\n' "${c_dim}tk index --rebuild   refresh after adding a tool${c_off}"
+}
+
+resolve() {
+  local n="$1"
+  [ -x "$BIN/tk-$n" ] && { echo "$BIN/tk-$n"; return 0; }
+  [ -x "$BIN/$n" ]    && { echo "$BIN/$n";    return 0; }
+  [ -f "$BIN/$n" ]    && { echo "$BIN/$n";    return 0; }
+  return 1
+}
+
+# Names that start with, or contain, what was typed (typo help).
+suggest() {
+  local typed="$1" n out=""
+  for n in $(ls "$BIN" 2>/dev/null | sed -e 's/^tk-//' | grep -vE '^tk$|\.bak|~$|__pycache__|\.pyc$'); do
+    case "$n" in "$typed"*|*"$typed"*) out="$out $n" ;; esac
+  done
+  # nothing contains it: fall back to names sharing the first two, then first one, letters
+  local k
+  for k in 2 1; do
+    [ -z "$out" ] && [ ${#typed} -ge $k ] || continue
+    for n in $(ls "$BIN" 2>/dev/null | sed -e 's/^tk-//' | grep -vE '^tk$|\.bak|~$|__pycache__|\.pyc$'); do
+      case "$n" in "${typed:0:k}"*) out="$out $n" ;; esac
+    done
+  done
+  echo "${out# }"
+}
+
+run() {
+  local exe="$1"; shift
+  # Python tools run under TK_PYTHON, so they find xarray even if python3 lacks it
+  case "$(head -n1 "$exe")" in *python*) exec "$PY" "$exe" "$@" ;; esac
+  exec bash "$exe" "$@"
+}
+
+cmd="${1:-}"; [ $# -gt 0 ] && shift || true
+
+case "$cmd" in
+  "")            usage_core ;;
+  all|-a|--all)  usage_all ;;
+  help|-h|--help)
+      if [ $# -gt 0 ]; then
+        exe="$(resolve "$1")" || { echo "tk: unknown command '$1'" >&2; exit 1; }
+        run "$exe" --help
+      fi
+      usage_core ;;
+  ls)   [ -f "$INDEX" ] && cut -f2 "$INDEX" | sort || ls "$BIN" ;;
+  index) exec "$PY" "$BIN/tk-index" "$@" ;;
+  *)
+      exe="$(resolve "$cmd")" || {
+        echo "tk: unknown command '$cmd'" >&2
+        sugg="$(suggest "$cmd")"
+        [ -n "$sugg" ] && echo "    did you mean: $sugg" >&2
+        echo "    tk        commands you use" >&2
+        echo "    tk all    everything" >&2
+        exit 1
+      }
+      run "$exe" "$@" ;;
+esac

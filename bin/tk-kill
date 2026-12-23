@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# tk-kill -- inspect and stop stuck jobs and runaway processes.
+#
+#   tk kill jobs [--older-than AGE]   list your old jobs (report only)
+#   tk kill job JOBID [JOBID...]      show, then scancel those jobs
+#   tk kill procs                     processes on this node that look stuck or runaway
+#   tk kill proc PID [PID...]         kill processes you own (SIGTERM)
+#
+# Nothing is killed without you naming it. `tk kill jobs` and `tk kill procs`
+# only report; the singular forms act.
+set -euo pipefail
+TK_ROOT="${TK_ROOT:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+source "$TK_ROOT/lib/hpctools.sh"
+sub="${1:-}"; [ $# -gt 0 ] && shift
+case "$sub" in
+  jobs)  stalejobs "$@" ;;
+  procs) procdoctor "$@" ;;
+  job)   [ $# -gt 0 ] || { echo "usage: tk kill job JOBID [JOBID...]" >&2; exit 1; }
+         for j in "$@"; do
+           squeue -h -j "$j" -o "  %.18i %.20j %.9T %.10M %R" 2>/dev/null | grep . \
+             || { echo "no such job in the queue: $j" >&2; exit 1; }
+         done
+         scancel "$@" && echo "cancelled $*" ;;
+  proc)  [ $# -gt 0 ] || { echo "usage: tk kill proc PID [PID...]" >&2; exit 1; }
+         killproc "$@" --yes ;;
+  ""|-h|--help|help) sed -n "2,10p" "$0" | sed "s/^# \{0,1\}//" ;;
+  *) echo "tk kill: unknown subcommand '$sub' (jobs, job, procs, proc)" >&2; exit 1 ;;
+esac

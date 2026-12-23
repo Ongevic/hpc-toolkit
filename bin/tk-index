@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Build the tk command index by asking each tool for its --help.
+
+Writes <root>/etc/commands.tsv as: group <TAB> name <TAB> description
+Nothing is hard-coded, so the index cannot drift from what is on disk.
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(os.environ.get("TK_ROOT") or Path(__file__).resolve().parents[1])
+BIN = ROOT / "bin"
+INDEX = ROOT / "etc" / "commands.tsv"
+
+# how tools are grouped in `tk` output; first match wins
+GROUPS = [
+    (r"^tk-(new|clean)$", "project"),
+    (r"^tk-(peek|climate)$", "data"),
+    (r"^clip_to_domain\.py$", "data"),
+    (r"^tk-(eff|job|log|queue|recent|stale|submit|why)$", "jobs"),
+    (r"^tk-(kill|nodes|procs|pulse)$", "cluster"),
+    (r"^tk-(secrets|push)$", "git"),
+]
+
+SKIP = re.compile(r"(\.bak|\.bak_|~$|^__pycache__$|^tk$|^tk-index$|\.pyc$)")
+
+
+def group_for(name: str) -> str:
+    for pat, g in GROUPS:
+        if re.search(pat, name):
+            return g
+    return "other"
+
+
+def describe(path: Path, py: str) -> str:
+    """First try the module docstring (cheap), then --help (authoritative)."""
+    if path.suffix == ".py" or path.read_bytes()[:2] == b"#!" and b"python" in path.read_bytes()[:80]:
+        try:
+            doc = ast.get_docstring(ast.parse(path.read_text(errors="ignore")))
+            if doc:
+                first = doc.strip().splitlines()[0].strip()
+                if len(first) > 4:
+                    return first
+        except Exception:
+            pass
+    # shell scripts: first meaningful comment after the shebang
+    try:
+        for ln in path.read_text(errors="ignore").splitlines()[1:8]:
+            ln = ln.strip()
+            if ln.startswith("#") and len(ln) > 6:
+                t = ln.lstrip("#").strip()
+                t = re.sub(r"^[a-zA-Z0-9_.-]+\s+--\s+", "", t)
+                if t:
+                    return t
+    except Exception:
+        pass
+    # last resort: run --help
+    try:
+        exe = [str(path)] if os.access(path, os.X_OK) else [py, str(path)]
+        out = subprocess.run(exe + ["--help"], capture_output=True, text=True,
+                             timeout=20).stdout
+        for ln in out.splitlines():
+            s = ln.strip()
+            if s and not s.lower().startswith(("usage:", "positional", "optional", "options")):
+                return s
+    except Exception:
+        pass
+    return ""
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="build the tk command index")
+    ap.add_argument("--rebuild", action="store_true", help="regenerate the index")
+    ap.add_argument("--show", action="store_true", help="print the current index")
+    args = ap.parse_args()
+
+    if args.show and not args.rebuild:
+        print(INDEX.read_text() if INDEX.exists() else "(no index)")
+        return 0
+    if not args.rebuild:
+        ap.print_help()
+        return 0
+
+    py = os.environ.get("TK_PYTHON", sys.executable)
+    INDEX.parent.mkdir(parents=True, exist_ok=True)
+
+    rows = []
+    for p in sorted(BIN.iterdir()):
+        if not p.is_file() or SKIP.search(p.name):
+            continue
+        name = p.name[3:] if p.name.startswith("tk-") else p.name
+        rows.append((group_for(p.name), name, describe(p, py)))
+
+    with INDEX.open("w", newline="\n") as fh:
+        for g, n, d in sorted(rows):
+            fh.write(f"{g}\t{n}\t{d}\n")
+
+    print(f"indexed {len(rows)} command(s) -> {INDEX}")
+    missing = [n for _, n, d in rows if not d]
+    if missing:
+        print(f"no description for: {', '.join(missing)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

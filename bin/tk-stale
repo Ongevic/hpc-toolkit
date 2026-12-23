@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# tk-stale -- your jobs older than a day (--older-than AGE); report only
+set -euo pipefail
+TK_ROOT="${TK_ROOT:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+source "$TK_ROOT/lib/hpctools.sh"
+stalejobs "$@"

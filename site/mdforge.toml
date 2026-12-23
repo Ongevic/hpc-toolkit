@@ -1,0 +1,4 @@
+title = "HPC Guide and Toolkit"
+kind = "course"
+theme = "default"
+base_url = "https://ongevic.github.io/hpc-toolkit"

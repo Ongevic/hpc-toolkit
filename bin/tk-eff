@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# tk-eff -- CPU and memory a job actually used vs what it requested
+set -euo pipefail
+TK_ROOT="${TK_ROOT:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+source "$TK_ROOT/lib/hpctools.sh"
+jobeff "$@"

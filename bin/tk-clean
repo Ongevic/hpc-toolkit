@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# tk-clean -- reclaim scratch safely: never delete anything a running job may own.
+#
+#   tk clean                 show what WOULD go (dry run, always the default)
+#   tk clean --yes           actually delete
+#   tk clean --days N        only items older than N days (default 7)
+#   tk clean --all           ignore the age filter (still respects running jobs)
+#   tk clean --caches        also purge VS Code / pip / conda caches in $HOME
+#
+# Scratch is disposable BY CONVENTION, not by magic. Two things can bite:
+#   1. a running job writing temp there (APPTAINER_TMPDIR, node-local staging)
+#   2. something outside scratch quietly depending on it
+# So this keeps anything with a file, at any depth, touched since the OLDEST running
+# job started (a folder's own date does not change when a job writes deeper inside).
+# If that start time cannot be read, it deletes nothing. The scratch root always stays.
+set -euo pipefail
+
+DAYS=7; DOIT=0; ALL=0; CACHES=0
+while (($#)); do
+  case "$1" in
+    --yes|-y)  DOIT=1; shift ;;
+    --days)    DAYS="$2"; shift 2 ;;
+    --all)     ALL=1; shift ;;
+    --caches)  CACHES=1; shift ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "tk clean: unknown flag $1" >&2; exit 1 ;;
+  esac
+done
+
+TK_ROOT="${TK_ROOT:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+source "$TK_ROOT/lib/site.sh"
+SCRATCH="$TK_SCRATCH"
+USER="${USER:-$(id -un)}"
+b=$'\033[1m'; g=$'\033[1;32m'; y=$'\033[1;33m'; r=$'\033[1;31m'; d=$'\033[2m'; o=$'\033[0m'
+[ -t 1 ] || { b=""; g=""; y=""; r=""; d=""; o=""; }
+
+[ -d "$SCRATCH" ] || { echo "no scratch dir: $SCRATCH" >&2; exit 1; }
+
+# --- guard 1: running jobs -------------------------------------------------
+RUNNING=$(squeue -h -u "$USER" -t RUNNING,CONFIGURING 2>/dev/null | wc -l) || {
+  echo "tk clean: cannot ask Slurm which jobs are running - refusing to delete" >&2; exit 1; }
+GUARD_EPOCH=0
+if [ "$RUNNING" -gt 0 ]; then
+  # oldest running job start time -> nothing newer than that may be removed
+  oldest=$(squeue -h -u "$USER" -t RUNNING -O StartTime 2>/dev/null | sort | head -1)
+  if ! { [ -n "$oldest" ] && GUARD_EPOCH=$(date -d "$oldest" +%s 2>/dev/null); }; then
+    echo "tk clean: jobs are running but their start time is unreadable - refusing to delete" >&2
+    exit 1
+  fi
+  printf '%s\n' "${y}${RUNNING} job(s) running${o} - protecting anything touched since ${oldest:-unknown}"
+  squeue -h -u "$USER" -t RUNNING -o "    %.18i %.20j %.10M %R" 2>/dev/null | head -5
+  echo
+fi
+
+# --- build the candidate list ---------------------------------------------
+mapfile -t CANDIDATES < <(find "$SCRATCH" -mindepth 1 -maxdepth 1 2>/dev/null | sort)
+[ "${#CANDIDATES[@]}" -eq 0 ] && { echo "scratch is already empty: $SCRATCH"; exit 0; }
+
+printf '%s\n' "${b}scratch: $SCRATCH${o}"
+total_k=0; del_k=0; keep=0; del=0
+DELETE_LIST=()
+
+# newest modification time of a file or folder anywhere inside $1
+newest_mtime() { find "$1" -printf '%T@\n' 2>/dev/null | sort -n | tail -1 | cut -d. -f1; }
+
+for p in "${CANDIDATES[@]}"; do
+  sz=$(du -sk "$p" 2>/dev/null | cut -f1); sz=${sz:-0}
+  mt=$(newest_mtime "$p"); mt=${mt:-$(date +%s)}      # unreadable -> treat as new, keep it
+  age_d=$(( ( $(date +%s) - mt ) / 86400 ))
+  total_k=$((total_k + sz))
+  reason=""
+  if [ "$GUARD_EPOCH" -gt 0 ] && [ "$mt" -ge "$GUARD_EPOCH" ]; then
+    reason="${r}KEEP${o} touched since a running job started"
+  elif (( ! ALL )) && [ "$age_d" -lt "$DAYS" ]; then
+    reason="${y}KEEP${o} only ${age_d}d old (--days $DAYS)"
+  else
+    reason="${g}DELETE${o}"
+    DELETE_LIST+=("$p"); del_k=$((del_k + sz)); del=$((del+1))
+  fi
+  [[ "$reason" == *KEEP* ]] && keep=$((keep+1))
+  printf '  %-46s %8s  %3sd  %b\n' "$(basename "$p")" \
+         "$(numfmt --to=iec --suffix=B $((sz*1024)) 2>/dev/null || echo "${sz}K")" "$age_d" "$reason"
+done
+
+echo
+printf '  total %s   would free %s   (%s to delete, %s kept)\n' \
+  "$(numfmt --to=iec --suffix=B $((total_k*1024)) 2>/dev/null || echo ${total_k}K)" \
+  "$(numfmt --to=iec --suffix=B $((del_k*1024))   2>/dev/null || echo ${del_k}K)" "$del" "$keep"
+
+# --- optional: caches outside scratch --------------------------------------
+if ((CACHES)); then
+  echo
+  printf '%s\n' "${b}caches in \$HOME (regenerated automatically)${o}"
+  for c in "$HOME/.vscode-server/merged_files" "$HOME/.vscode-server/data/User/workspaceStorage" \
+           "$HOME/.cache/pip" "$HOME/.conda/pkgs" "$HOME/.npm/_cacache"; do
+    [ -d "$c" ] || continue
+    printf '  %-58s %8s  %b\n' "${c#$HOME/}" "$(du -sh "$c" 2>/dev/null | cut -f1)" "${g}DELETE${o}"
+    DELETE_LIST+=("$c")
+  done
+fi
+
+if ((!DOIT)); then
+  echo
+  printf '  %s\n' "${d}dry run - nothing deleted. Re-run with --yes to apply.${o}"
+  exit 0
+fi
+
+[ "${#DELETE_LIST[@]}" -eq 0 ] && { echo; echo "  nothing to delete"; exit 0; }
+
+echo
+for p in "${DELETE_LIST[@]}"; do
+  chmod -R u+w "$p" 2>/dev/null || true      # read-only trees defeat rm
+  rm -rf "$p" && printf '  removed %s\n' "$p"
+done
+echo
+printf '  %s\n' "${b}done.${o}  $(df -h "$SCRATCH" 2>/dev/null | tail -1)"

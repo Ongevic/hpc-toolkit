@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# tk-nodes -- who is free right now, and which nodes can actually run containers.
+#
+#   tk nodes            free CPUs per node, container safety flagged
+#   tk nodes --free     only nodes with idle CPUs
+#   tk nodes --best     the single best node to target right now
+#   tk nodes --safe     only container-safe nodes
+#   tk nodes --exclude  print the --exclude= string for a container job
+#
+# Container safety is data, not code: etc/nodes.conf. A node can sit idle and look
+# like the obvious choice while singularity there fails user lookup, so every task
+# exits 127 with an EMPTY .out -- such a node must be excluded explicitly.
+set -euo pipefail
+
+TK_ROOT="${TK_ROOT:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+USER="${USER:-$(id -un)}"
+CONF="$TK_ROOT/etc/nodes.conf"
+
+r=$'\033[1;31m'; g=$'\033[1;32m'; y=$'\033[1;33m'; d=$'\033[2m'; o=$'\033[0m'; b=$'\033[1m'
+[ -t 1 ] || { r=""; g=""; y=""; d=""; o=""; b=""; }
+
+need() { command -v "$1" >/dev/null 2>&1 || { echo "tk nodes: $1 not found - is this a Slurm cluster?" >&2; exit 1; }; }
+
+unsafe_list() {
+  [ -f "$CONF" ] || return 0
+  awk -F'\t' '$1 !~ /^#/ && $2 == "no" { print $1 }' "$CONF"
+}
+note_for() {
+  [ -f "$CONF" ] || return 0
+  awk -F'\t' -v n="$1" '$1 == n { print $3 }' "$CONF"
+}
+exclude_string() { unsafe_list | paste -sd, - ; }
+
+table() {
+  local only_free="${1:-0}" only_safe="${2:-0}"
+  local unsafe; unsafe=" $(unsafe_list | tr '\n' ' ') "
+  printf '%s\n' "${b}node     idle/total   mem(GB)  state   containers${o}"
+  # one row per node: strip the partition column, then dedupe
+  sinfo -h -N -o "%N %C %m %t" 2>/dev/null | sort -u | while read -r n cpus mem st; do
+    local idle total memgb mark col safe
+    idle="${cpus#*/}"; idle="${idle%%/*}"
+    total="${cpus##*/}"
+    memgb=$(( mem / 1024 ))
+    if [[ "$unsafe" == *" $n "* ]]; then safe=0; mark="${r}NO${o}"; else safe=1; mark="${g}ok${o}"; fi
+    (( only_free )) && [ "$idle" -eq 0 ] && continue
+    (( only_safe )) && [ "$safe" -eq 0 ] && continue
+    col="$d"; [ "$idle" -gt 0 ] && col="$g"
+    printf '%-8s %s%4s%s/%-7s %5s  %-7s %s' "$n" "$col" "$idle" "$o" "$total" "$memgb" "$st" "$mark"
+    local note; note="$(note_for "$n")"
+    [ -n "$note" ] && printf '  %s' "${d}${note}${o}"
+    printf '\n'
+  done
+}
+
+best() {
+  local unsafe; unsafe=" $(unsafe_list | tr '\n' ' ') "
+  sinfo -h -N -o "%N %C" 2>/dev/null | sort -u | while read -r n cpus; do
+    [[ "$unsafe" == *" $n "* ]] && continue
+    local idle="${cpus#*/}"; idle="${idle%%/*}"
+    if [ "$idle" -gt 0 ]; then echo "$idle $n"; fi
+  done | sort -rn | head -1
+}
+
+queue_block() {
+  local mine_r mine_p all_p all_r
+  mine_r=$(squeue -h -u "$USER" -t RUNNING 2>/dev/null | wc -l)
+  mine_p=$(squeue -h -u "$USER" -t PENDING 2>/dev/null | wc -l)
+  all_r=$(squeue -h -t RUNNING 2>/dev/null | wc -l)
+  all_p=$(squeue -h -t PENDING 2>/dev/null | wc -l)
+
+  printf '\n%s\n' "${b}queue${o}  ${d}you: ${mine_r} running, ${mine_p} pending   cluster: ${all_r} running, ${all_p} pending${o}"
+
+  if [ "$all_p" -gt 0 ]; then
+    printf '  %s\n' "${y}${all_p} job(s) pending cluster-wide - idle CPUs may be claimed before yours start${o}"
+  fi
+
+  if [ "$((mine_r + mine_p))" -gt 0 ]; then
+    printf '  %s\n' "${d}your jobs:${o}"
+    squeue -h -u "$USER" -o "    %.18i %.2t %.10M %.20j %R" 2>/dev/null | head -8
+    local extra=$(( mine_r + mine_p - 8 ))
+    if [ "$extra" -gt 0 ]; then printf '    %s\n' "${d}... and $extra more (tk queue for all)${o}"; fi
+  fi
+}
+
+case "${1:-}" in ""|--free|--safe|--best) need sinfo ;; esac
+
+case "${1:-}" in
+  --free)    table 1 0; queue_block ;;
+  --safe)    table 0 1 ;;
+  --exclude) exclude_string ;;
+  --best)
+      read -r c n < <(best) || true
+      [ -n "${n:-}" ] || { echo "no container-safe node with free CPUs" >&2; exit 1; }
+      printf '%s  %s idle CPUs  %s\n' "${b}${n}${o}" "$c" "${d}(container-safe)${o}" ;;
+  -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+  "")
+      table 0 0
+      queue_block
+      echo
+      [ -n "$(exclude_string)" ] && printf '  %s\n' "${d}container jobs must add:  --exclude=$(exclude_string)${o}"
+      printf '  %s\n' "${d}tk nodes --best  pick a node   |   tk job  build a script${o}" ;;
+  *) echo "tk nodes: unknown option '$1'" >&2; exit 1 ;;
+esac

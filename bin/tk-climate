@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Climate file recipes: merge, aggregate to daily, shift time, set attributes.
+
+The verbs mirror the common CDO operators but run on xarray, for clusters
+without a cdo module. `tk climate recipes` prints
+the CDO <-> xarray cheatsheet for them.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+RECIPES = """
+CDO operator            what it does                 tk / xarray equivalent
+----------------------  ---------------------------  ----------------------------------
+mergetime               concat files along time      tk climate merge -o OUT IN...
+daymean                 hourly -> daily mean         tk climate daily --how mean
+daymax                  hourly -> daily max          tk climate daily --how max
+daymin                  hourly -> daily min          tk climate daily --how min
+shifttime               offset the time axis         tk climate shift --hours -3
+setattribute            write variable/global attrs  tk climate attr -s var:units=mm/day
+seldate                 subset a date range          tk climate merge --start --end
+sellonlatbox            crop to a bbox               tk clip_to_domain.py (domain-aware)
+yearavg/yearmin/yearmax annual statistic             tk climate daily --freq YE --how mean
+ymonavg                 monthly climatology          tk climate daily --freq climatology
+
+unit conversions that matter for crop models
+--------------------------------------------
+rsds   W m-2         -> MJ m-2 d-1   x 0.0864     (NEX-GDDP/ERA5 ship W m-2)
+pr     kg m-2 s-1    -> mm day-1     x 86400
+tas    K             -> degC         - 273.15
+Always `tk peek` a file before and after: mislabelled radiation and
+precipitation-vs-ET swaps pass unit checks and produce plausible wrong yields.
+"""
+
+HOW = {"mean": "mean", "max": "max", "min": "min", "sum": "sum"}
+
+
+def _open(paths, chunks=None):
+    import xarray as xr
+    if len(paths) == 1:
+        return xr.open_dataset(paths[0], chunks=chunks)
+    return xr.open_mfdataset([str(p) for p in paths], combine="by_coords",
+                             chunks=chunks or {"time": 365})
+
+
+def _write(ds, out: Path, complevel: int = 4) -> None:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    enc = {v: {"zlib": True, "complevel": complevel} for v in ds.data_vars}
+    tmp = out.with_suffix(out.suffix + ".part")
+    ds.to_netcdf(tmp, encoding=enc)
+    tmp.replace(out)
+    print(f"wrote {out}  ({out.stat().st_size/1e6:.2f} MB)")
+
+
+def cmd_merge(a) -> int:
+    ds = _open(a.inputs)
+    if a.start or a.end:
+        ds = ds.sel(time=slice(a.start, a.end))
+    ds = ds.sortby("time")
+    print(f"merged {len(a.inputs)} file(s) -> {ds.sizes.get('time')} time steps")
+    _write(ds, a.output)
+    return 0
+
+
+def cmd_daily(a) -> int:
+    ds = _open(a.inputs)
+    how = HOW[a.how]
+    if a.freq == "climatology":
+        out = getattr(ds.groupby("time.month"), how)()
+        print(f"monthly climatology ({how})")
+    else:
+        out = getattr(ds.resample(time=a.freq), how)()
+        print(f"resampled to {a.freq} ({how}): {out.sizes.get('time')} steps")
+    for v in out.data_vars:
+        out[v].attrs = ds[v].attrs
+    _write(out, a.output)
+    return 0
+
+
+def cmd_shift(a) -> int:
+    import numpy as np
+    ds = _open(a.inputs)
+    delta = np.timedelta64(int(a.hours * 60), "m")
+    ds = ds.assign_coords(time=ds["time"] + delta)
+    print(f"shifted time by {a.hours} h -> starts {str(ds.time.values[0])[:19]}")
+    _write(ds, a.output)
+    return 0
+
+
+def cmd_attr(a) -> int:
+    ds = _open(a.inputs)
+    for item in a.set:
+        target, _, kv = item.partition(":")
+        key, _, val = kv.partition("=")
+        if not key:
+            raise SystemExit(f"bad --set {item!r}; use var:key=value or global:key=value")
+        if target in ("global", ""):
+            ds.attrs[key] = val
+        elif target in ds.variables:
+            ds[target].attrs[key] = val
+        else:
+            raise SystemExit(f"no variable {target!r} in file")
+        print(f"set {target}:{key}={val}")
+    _write(ds, a.output)
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd")
+
+    sub.add_parser("recipes", help="print the CDO <-> xarray cheatsheet")
+
+    p = sub.add_parser("merge", help="concat files along time (cdo mergetime)")
+    p.add_argument("inputs", type=Path, nargs="+")
+    p.add_argument("-o", "--output", type=Path, required=True)
+    p.add_argument("--start"); p.add_argument("--end")
+    p.set_defaults(fn=cmd_merge)
+
+    p = sub.add_parser("daily", help="aggregate in time (cdo daymean/daymax/yearavg)")
+    p.add_argument("inputs", type=Path, nargs="+")
+    p.add_argument("-o", "--output", type=Path, required=True)
+    p.add_argument("--how", choices=list(HOW), default="mean")
+    p.add_argument("--freq", default="D",
+                   help="pandas freq: D, ME, YE, or 'climatology' (default D)")
+    p.set_defaults(fn=cmd_daily)
+
+    p = sub.add_parser("shift", help="offset the time axis (cdo shifttime)")
+    p.add_argument("inputs", type=Path, nargs="+")
+    p.add_argument("-o", "--output", type=Path, required=True)
+    p.add_argument("--hours", type=float, required=True)
+    p.set_defaults(fn=cmd_shift)
+
+    p = sub.add_parser("attr", help="set attributes (cdo setattribute)")
+    p.add_argument("inputs", type=Path, nargs="+")
+    p.add_argument("-o", "--output", type=Path, required=True)
+    p.add_argument("-s", "--set", action="append", required=True,
+                   metavar="VAR:KEY=VAL", help="e.g. pr:units=mm/day or global:title=X")
+    p.set_defaults(fn=cmd_attr)
+
+    a = ap.parse_args()
+    if a.cmd in (None, "recipes"):
+        print(RECIPES if a.cmd == "recipes" else "")
+        if a.cmd is None:
+            ap.print_help()
+        return 0
+    return a.fn(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

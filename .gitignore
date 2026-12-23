@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.secrets
+*.key
+etc/commands.tsv
+# site-specific: never publish account names, paths or node names
+etc/site.conf
+etc/nodes.conf
+site/_site/

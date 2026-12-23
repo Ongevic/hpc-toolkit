@@ -1,0 +1,7 @@
+xarray
+netcdf4
+dask
+pandas>=2.2
+pyyaml
+rasterio
+pytest

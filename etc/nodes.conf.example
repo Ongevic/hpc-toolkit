@@ -1,0 +1,6 @@
+# Copy to etc/nodes.conf (git-ignored) and list your own nodes.
+# node<TAB>container_safe<TAB>note
+# container_safe=no  -> tk excludes it automatically and --best skips it
+# container_safe=yes -> usable; the note is just context shown in the table
+node05	no	singularity user lookup fails: exit 127, EMPTY .out, no error message
+node01	yes	runs containers reliably, but almost always fully allocated

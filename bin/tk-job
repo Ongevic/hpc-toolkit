@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# tk-job -- build a Slurm script by answering questions. No syntax to remember.
+#
+#   tk job [-o FILE]      interactive builder (nicer with gum installed)
+#   tk job --defaults     write a sensible script without asking
+#
+# It shows live free CPUs while you size the job, and if you say the job uses a
+# crop-model container it automatically excludes the nodes where singularity
+# fails user lookup -- the failure mode that produces exit 127 and an EMPTY .out,
+# which looks like your code broke rather than the node.
+set -euo pipefail
+
+TK_ROOT="${TK_ROOT:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+source "$TK_ROOT/lib/site.sh"
+NODES="$TK_ROOT/bin/tk-nodes"
+OUT=""; DEFAULTS=0
+while (($#)); do
+  case "$1" in
+    -o|--output) OUT="$2"; shift 2 ;;
+    --defaults)  DEFAULTS=1; shift ;;
+    -h|--help)   sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "tk job: unknown flag $1" >&2; exit 1 ;;
+  esac
+done
+
+have_gum() { command -v gum >/dev/null 2>&1; }
+b=$'\033[1m'; d=$'\033[2m'; o=$'\033[0m'; [ -t 1 ] || { b=""; d=""; o=""; }
+
+ask()     { if have_gum; then gum input --header "$1" --value "$2"; else read -rp "$1 [$2]: " x; echo "${x:-$2}"; fi; }
+choose()  {
+  local h="$1"; shift
+  if have_gum; then gum choose --header "$h" "$@"; return; fi
+  # plain fallback: numbered menu (used to silently pick the first option)
+  local i=1 opt x
+  echo "$h:" >&2
+  for opt in "$@"; do echo "  $i) $opt" >&2; i=$((i+1)); done
+  read -rp "choose 1-$# [1]: " x
+  [[ "$x" =~ ^[0-9]+$ && "$x" -ge 1 && "$x" -le $# ]] || x=1
+  echo "${!x}"
+}
+confirm() { if have_gum; then gum confirm "$1" && echo yes || echo no; else read -rp "$1 [y/N]: " x; [[ "$x" =~ ^[Yy] ]] && echo yes || echo no; fi; }
+
+if ((DEFAULTS)); then
+  NAME="job"; PART="$TK_DEFAULT_PARTITION"; CPUS=4; MEM=16; TIME="04:00:00"; ARRAY=""; CONTAINER=yes; PROJ="$PWD"
+else
+  have_gum || echo "${d}(gum not found - falling back to plain prompts)${o}"
+  echo "${b}current cluster state${o}"
+  "$NODES" --free 2>/dev/null || true
+  echo
+
+  NAME="$(ask 'Job name' "$(basename "$PWD")")"
+  read -r -a PARTS <<<"$TK_SLURM_PARTITIONS"
+  case "${#PARTS[@]}" in
+    0) PART="$(ask 'Partition (empty = cluster default)' '')" ;;
+    1) PART="${PARTS[0]}" ;;
+    *) PART="$(choose 'Partition' "${PARTS[@]}")" ;;
+  esac
+  CPUS="$(ask 'CPUs per task' 4)"
+  MEM="$(ask 'Memory (GB)' 16)"
+  TIME="$(ask 'Time limit (HH:MM:SS)' '04:00:00')"
+
+  if [ "$(confirm 'Is this an array job (many similar tasks)?')" = yes ]; then
+    N="$(ask 'How many tasks' 12)"
+    THROTTLE="$(ask 'How many may run at once' 4)"
+    ARRAY="0-$((N-1))%${THROTTLE}"
+  else ARRAY=""; fi
+
+  CONTAINER="$(confirm 'Does it run a crop model in a container (DSSAT/APSIM/STICS)?')"
+  PROJ="$(ask 'Project root' "$PWD")"
+fi
+
+EXCLUDE=""
+if [ "$CONTAINER" = yes ]; then
+  EXCLUDE="$(tk_unsafe_nodes)"
+fi
+
+OUT="${OUT:-$PROJ/scripts/${NAME}.sbatch}"
+mkdir -p "$(dirname "$OUT")" "$PROJ/logs"
+
+{
+  echo '#!/bin/bash'
+  [ -n "$TK_SLURM_ACCOUNT" ] && echo "#SBATCH --account=$TK_SLURM_ACCOUNT"
+  [ -n "$TK_SLURM_QOS" ] && echo "#SBATCH --qos=$TK_SLURM_QOS"
+  [ -n "$PART" ] && echo "#SBATCH --partition=$PART"
+  echo "#SBATCH --cpus-per-task=$CPUS"
+  echo "#SBATCH --mem=${MEM}G"
+  echo "#SBATCH --time=$TIME"
+  [ -n "$ARRAY" ] && echo "#SBATCH --array=$ARRAY"
+  if [ -n "$EXCLUDE" ]; then
+    echo "# container jobs: singularity fails user lookup on these nodes ->"
+    echo "# every task exits 127 with an EMPTY .out. Do not remove this line."
+    echo "#SBATCH --exclude=$EXCLUDE"
+  fi
+  echo "#SBATCH --job-name=$NAME"
+  # %A_%a only makes sense for arrays; plain jobs get the job ID
+  if [ -n "$ARRAY" ]; then echo "#SBATCH --output=$PROJ/logs/%x_%A_%a.out"
+  else echo "#SBATCH --output=$PROJ/logs/%x_%j.out"; fi
+  echo
+  echo 'set -eo pipefail'
+  echo 'source $HOME/.bashrc'
+  echo 'set -u'
+  echo
+  if [ "$CONTAINER" = yes ]; then
+    echo '# use the site runtime: a self-built one can link a newer GLIBC than the compute nodes have'
+    echo "module load $TK_CONTAINER_MODULE"
+    echo "SANDBOX=$TK_CONTAINER_DIR/dssat   # or apsim / stics"
+    echo
+  fi
+  [ -n "$ARRAY" ] && { echo 'echo "task $SLURM_ARRAY_TASK_ID on $(hostname)  start $(date)"'; echo; }
+  echo '# --- your work here ---'
+  echo
+  [ -n "$ARRAY" ] && echo 'echo "task $SLURM_ARRAY_TASK_ID DONE $(date)"' || echo 'echo "DONE $(date)"'
+} > "$OUT"
+chmod +x "$OUT"
+
+echo
+echo "${b}wrote $OUT${o}"
+echo
+sed -n '1,20p' "$OUT" | sed 's/^/  /'
+echo
+[ -n "$EXCLUDE" ] && echo "  ${d}excluded $EXCLUDE (container-unsafe)${o}"
+echo "  ${d}submit with:  sbatch $OUT${o}"
+echo "  ${d}then:         tk queue  |  tk why JOBID  |  tk log JOBID -f${o}"

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://ongevic.github.io/hpc-toolkit/index.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/01-shell.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/02-data.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/03-environments.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/04-slurm.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/05-arrays.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/06-builder.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/07-install.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/08-job-loop.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/09-nodes-and-containers.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/10-climate-files.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/11-projects.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/12-crop-models.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/13-layout.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/14-failures.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/15-map-your-cluster.html</loc></url>
+  <url><loc>https://ongevic.github.io/hpc-toolkit/lessons/16-edit.html</loc></url>
+</urlset>

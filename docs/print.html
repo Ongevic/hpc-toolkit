@@ -1,0 +1,979 @@
+<!doctype html>
+<html lang="en" class="book-light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="mdforge">
+<title>HPC Guide and Toolkit</title>
+<script>(function(){var ok=['light','rust','coal','navy','ayu'],t=null,m=/[?&]theme=(\w+)/.exec(location.search);if(m&&ok.indexOf(m[1])>=0)t=m[1];else{try{t=localStorage.getItem('mdforge-theme')}catch(e){}}if(ok.indexOf(t)<0)t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';document.documentElement.className='book-'+t})();</script>
+<link rel="stylesheet" href="assets/mdforge.css">
+</head>
+<body class="kind-course theme-course">
+<input type="checkbox" id="sidebar-toggle-anchor" class="hidden" aria-hidden="true">
+<script>(function(){var v=null;if(document.documentElement.clientWidth>=1080){try{v=localStorage.getItem('mdforge-sidebar')}catch(e){}v=v||'visible'}else{v='hidden'}document.body.classList.add('sidebar-'+v);var a=document.getElementById('sidebar-toggle-anchor');if(a)a.checked=v==='visible'})();</script>
+<nav id="sidebar" class="sidebar" aria-label="Table of contents">
+<div class="sidebar-scrollbox">
+<div class="course-progress"><span class="txt"></span><div class="bar"><span></span></div></div>
+<ol class="chapter">
+<li class="chapter-item d0"><a href="index.html" data-rel="index.md">Home</a></li>
+<li class="spacer"></li>
+<li class="part-title">Use a cluster</li>
+<li class="chapter-item d0"><a href="lessons/01-shell.html" data-rel="lessons/01-shell.md"><strong aria-hidden="true">1.</strong> First steps in the shell</a></li>
+<li class="chapter-item d0"><a href="lessons/02-data.html" data-rel="lessons/02-data.md"><strong aria-hidden="true">2.</strong> Move and store data</a></li>
+<li class="chapter-item d0"><a href="lessons/03-environments.html" data-rel="lessons/03-environments.md"><strong aria-hidden="true">3.</strong> Environments</a></li>
+<li class="chapter-item d0"><a href="lessons/04-slurm.html" data-rel="lessons/04-slurm.md"><strong aria-hidden="true">4.</strong> Slurm: run a job</a></li>
+<li class="chapter-item d0"><a href="lessons/05-arrays.html" data-rel="lessons/05-arrays.md"><strong aria-hidden="true">5.</strong> Many jobs: arrays and sizing</a></li>
+<li class="chapter-item d0"><a href="lessons/06-builder.html" data-rel="lessons/06-builder.md"><strong aria-hidden="true">6.</strong> Job script builder</a></li>
+<li class="spacer"></li>
+<li class="part-title">The tk toolkit</li>
+<li class="chapter-item d0"><a href="lessons/07-install.html" data-rel="lessons/07-install.md"><strong aria-hidden="true">7.</strong> Install and settings</a></li>
+<li class="chapter-item d0"><a href="lessons/08-job-loop.html" data-rel="lessons/08-job-loop.md"><strong aria-hidden="true">8.</strong> The daily job loop</a></li>
+<li class="chapter-item d0"><a href="lessons/09-nodes-and-containers.html" data-rel="lessons/09-nodes-and-containers.md"><strong aria-hidden="true">9.</strong> Nodes and containers</a></li>
+<li class="chapter-item d0"><a href="lessons/10-climate-files.html" data-rel="lessons/10-climate-files.md"><strong aria-hidden="true">10.</strong> Check climate files</a></li>
+<li class="chapter-item d0"><a href="lessons/11-projects.html" data-rel="lessons/11-projects.md"><strong aria-hidden="true">11.</strong> Projects, cleaning and pushing</a></li>
+<li class="spacer"></li>
+<li class="part-title">Crop models at scale</li>
+<li class="chapter-item d0"><a href="lessons/12-crop-models.html" data-rel="lessons/12-crop-models.md"><strong aria-hidden="true">12.</strong> Run thousands of simulations</a></li>
+<li class="spacer"></li>
+<li class="part-title">Look it up</li>
+<li class="chapter-item d0"><a href="lessons/13-layout.html" data-rel="lessons/13-layout.md"><strong aria-hidden="true">13.</strong> Folder layout</a></li>
+<li class="chapter-item d0"><a href="lessons/14-failures.html" data-rel="lessons/14-failures.md"><strong aria-hidden="true">14.</strong> When something fails</a></li>
+<li class="chapter-item d0"><a href="lessons/15-map-your-cluster.html" data-rel="lessons/15-map-your-cluster.md"><strong aria-hidden="true">15.</strong> Map your own cluster</a></li>
+<li class="chapter-item d0"><a href="lessons/16-edit.html" data-rel="lessons/16-edit.md"><strong aria-hidden="true">16.</strong> Edit this site</a></li>
+</ol>
+</div>
+</nav>
+<div id="page-wrapper" class="page-wrapper">
+<div class="page">
+<div id="menu-bar" class="menu-bar">
+<div class="left-buttons">
+<label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Show or hide the chapters" aria-label="Show or hide the chapters" tabindex="0"><svg viewBox="0 0 448 512" aria-hidden="true"><path d="M0 96c0-17.7 14.3-32 32-32h384c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zm0 160c0-17.7 14.3-32 32-32h384c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zm448 160c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32h384c17.7 0 32 14.3 32 32z"/></svg></label>
+<button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 576 512" aria-hidden="true"><path d="M339.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L568.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S517.7-4.4 499.1 9.6L262.4 187.2c-24 18-38.2 46.1-38.4 76.1l115.3 103.8zm-19.8 25.4L199.5 284.4c-53.2 2.6-95.5 46.5-95.5 100.4 0 3.9.2 7.7.6 11.4.4 3.9-2.5 7.7-6.4 7.7H80c-17.7 0-32 14.3-32 32s14.3 32 32 32h104c58 0 105-46.7 105.5-104.6l30-34.8z"/></svg></button>
+<ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu"><li role="none"><button role="menuitem" class="theme" id="theme-light">Light</button></li><li role="none"><button role="menuitem" class="theme" id="theme-rust">Rust</button></li><li role="none"><button role="menuitem" class="theme" id="theme-coal">Coal</button></li><li role="none"><button role="menuitem" class="theme" id="theme-navy">Navy</button></li><li role="none"><button role="menuitem" class="theme" id="theme-ayu">Ayu</button></li></ul>
+<button id="search-toggle" class="icon-button" type="button" title="Search (s)" aria-label="Search" aria-expanded="false"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M416 208c0 45.9-14.9 88.3-40 122.7l126.6 126.7c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0s208 93.1 208 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z"/></svg></button>
+</div>
+<h1 class="menu-title"><a href="index.html">HPC Guide and Toolkit</a></h1>
+<div class="right-buttons">
+<a class="icon-button" href="print.html" title="Print this course" aria-label="Print this course"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64h226.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zm256 352v32 64H128v-64-16-16h256zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32h32v64c0 35.3 28.7 64 64 64h256c35.3 0 64-28.7 64-64v-64zm-16-136a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg></a>
+</div>
+</div>
+<div id="search-wrapper" class="hidden"><div class="search"><input id="search" type="search" placeholder="Search this course…" aria-label="Search"><div id="search-results"></div></div></div>
+<div id="content" class="content">
+<main>
+<article>
+<h1 id="hpc-guide-and-toolkit">HPC Guide and Toolkit</h1>
+<p><em>How to use a Slurm cluster for climate and crop-model work, and a small set of commands that make it easier.</em></p>
+<p>By <a href="https://github.com/Ongevic">Victor Ong'era</a>. The code is on <a href="https://github.com/Ongevic/hpc-toolkit">GitHub</a>.</p>
+<p>This site has two halves. The first teaches the cluster itself: the shell, environments and Slurm. The second is about <code>tk</code>, a toolkit that wraps the daily work in short commands.</p>
+<table><thead><tr><th>You want to</th><th>Go to</th></tr></thead><tbody>
+<tr><td>log in for the first time and find your way</td><td><a href="lessons/01-shell.html">First steps in the shell</a></td></tr>
+<tr><td>copy data without waiting all day</td><td><a href="lessons/02-data.html">Move and store data</a></td></tr>
+<tr><td>get Python or R working</td><td><a href="lessons/03-environments.html">Environments</a></td></tr>
+<tr><td>run your first job</td><td><a href="lessons/04-slurm.html">Slurm: run a job</a></td></tr>
+<tr><td>run the same thing 500 times</td><td><a href="lessons/05-arrays.html">Arrays and sizing</a></td></tr>
+<tr><td>get a job script now</td><td><a href="lessons/06-builder.html">Job script builder</a></td></tr>
+<tr><td>install <code>tk</code></td><td><a href="lessons/07-install.html">Install and settings</a></td></tr>
+<tr><td>run DSSAT, APSIM or STICS at scale</td><td><a href="lessons/12-crop-models.html">Run thousands of simulations</a></td></tr>
+<tr><td>fix something that broke</td><td><a href="lessons/14-failures.html">When something fails</a></td></tr>
+</tbody></table>
+<blockquote class="callout callout-note">
+<p class="callout-title">Names in the examples</p>
+<p>Account, partition and node names such as <code>my_account</code>, <code>cpu</code> and <code>node07</code> are made up. Every cluster has its own. <a href="lessons/15-map-your-cluster.html">Map your own cluster</a> shows how to find yours.</p>
+</blockquote>
+<div class="chapter-break"></div>
+<h1 id="first-steps-in-the-shell">First steps in the shell</h1>
+<p>When you log in you land on the <strong>login node</strong>. It is a shared front desk. You edit files, look at results and submit jobs there. The real work runs on the <strong>compute nodes</strong>, through Slurm.</p>
+<blockquote class="callout callout-warning">
+<p class="callout-title">Do not run heavy work on the login node</p>
+<p>Everyone shares it. A big Python script there slows down the whole group. Put it in a job.</p>
+</blockquote>
+<h2 id="log-in">Log in</h2>
+<pre><code class="language-bash">ssh you@cluster.example.org
+</code></pre>
+<p>To avoid typing the full name each time, add this to <code>~/.ssh/config</code> on your own computer:</p>
+<pre><code class="language-text">Host hpc
+    HostName cluster.example.org
+    User you
+</code></pre>
+<p>Now <code>ssh hpc</code> is enough. <code>scp</code> and <code>rsync</code> understand the short name too.</p>
+<h2 id="where-am-i">Where am I?</h2>
+<pre><code class="language-bash">pwd              # the folder you are in
+ls -lah          # everything in it, with sizes, hidden files included
+cd /path/to/dir  # go somewhere
+cd -             # go back to the last folder
+cd               # go home
+</code></pre>
+<p>Press <code>Tab</code> to complete a name. If nothing happens, type one more letter, or press <code>Tab</code> twice to see the choices.</p>
+<h2 id="find-a-file">Find a file</h2>
+<pre><code class="language-bash">find . -name "*.out"             # by name
+find . -type f -mtime -1         # changed in the last 24 hours
+grep -r "Traceback" logs/        # files that contain a word
+grep -riE "error|killed" logs/   # any of these words, any letter case
+</code></pre>
+<h2 id="read-a-log">Read a log</h2>
+<pre><code class="language-bash">tail -n 50 run.out     # the last 50 lines: errors are usually here
+tail -f run.out        # follow it while the job writes (Ctrl-C stops)
+less run.out           # scroll; G jumps to the end, / searches, q quits
+head -n 20 run.sh      # the first 20 lines
+</code></pre>
+<h2 id="permissions">Permissions</h2>
+<p><code>ls -l</code> shows who may do what:</p>
+<pre><code class="language-text">-rw-r--r--  1 you group  1200 run.sh
+</code></pre>
+<p>After the first character come three groups of three: <strong>you</strong>, your <strong>group</strong>, <strong>others</strong>. <code>r</code> is read, <code>w</code> is write, <code>x</code> is run. As numbers, <code>r</code> = 4, <code>w</code> = 2, <code>x</code> = 1, so <code>750</code> means you can do everything, your group can read and run, and others can do nothing.</p>
+<table><thead><tr><th>Error</th><th>Fix</th></tr></thead><tbody>
+<tr><td><code>Permission denied</code> when you run a script</td><td><code>chmod +x run.sh</code></td></tr>
+<tr><td><code>Permission denied</code> when you delete your own file</td><td>the <strong>folder</strong> is read-only: <code>chmod -R u+w FOLDER</code></td></tr>
+<tr><td><code>Operation not permitted</code> on <code>chmod</code></td><td>you are not the owner, so ask the person who is</td></tr>
+</tbody></table>
+<h2 id="deleting-is-final">Deleting is final</h2>
+<p>There is no recycle bin. <code>rm</code> removes the file at once. Two habits help:</p>
+<pre><code class="language-bash">ls results_old*      # first look at what the pattern matches
+rm -r results_old*   # then delete with the same pattern
+</code></pre>
+<p>In your <code>~/.bashrc</code>, <code>alias rm='rm -i'</code> makes <code>rm</code> ask first. This works only when you type the command yourself. Scripts do not see the alias.</p>
+<h2 id="shortcuts-worth-having">Shortcuts worth having</h2>
+<p>Put these at the end of <code>~/.bashrc</code>, then run <code>source ~/.bashrc</code>:</p>
+<pre><code class="language-bash">alias ll='ls -lah'
+alias gs='git status'
+</code></pre>
+<p><code>history</code> lists what you typed before, and <code>Ctrl-R</code> searches it.</p>
+<div class="quiz" id="quiz-1">
+<p class="quiz-title">Quiz</p>
+<div class="quiz-q">
+<p class="quiz-question">You own a file, but <code>rm</code> says "Permission denied". What is wrong?</p>
+<ul class="quiz-options">
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span>The file is read-only</span></label></li>
+<li data-correct="true"><label><input type="radio" name="quiz-1-0"><span>The folder that holds it is read-only</span></label></li>
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span>You need to be an administrator</span></label></li>
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span>The file is still open</span></label></li>
+</ul>
+<details class="quiz-answer"><summary>Show answer</summary><p>The folder that holds it is read-only</p></details>
+</div>
+</div>
+<p>Next: <a href="lessons/02-data.html">Move and store data</a>.</p>
+<div class="chapter-break"></div>
+<h1 id="move-and-store-data">Move and store data</h1>
+<h2 id="three-places">Three places</h2>
+<table><thead><tr><th>Place</th><th>Good for</th><th>Watch out</th></tr></thead><tbody>
+<tr><td>home (<code>/home/you</code>)</td><td>code, settings, notes</td><td>small, shared, slow with many files</td></tr>
+<tr><td>parallel filesystem (often called scratch, work or project)</td><td>data, results, logs, containers</td><td>very slow with thousands of tiny files</td></tr>
+<tr><td>the node itself (<code>/tmp</code>, <code>/dev/shm</code>)</td><td>temporary files of one job</td><td>you must clean it up, and <code>/dev/shm</code> uses the node's memory</td></tr>
+</tbody></table>
+<p>Ask your administrators which of these is backed up. Often none is.</p>
+<pre><code class="language-bash">df -h ~ /path/to/work     # how full is it
+du -sh *                  # how big is each folder here
+</code></pre>
+<h2 id="copy-files">Copy files</h2>
+<p><code>rsync</code> copies only what changed, and can go on after a dropped connection:</p>
+<pre><code class="language-bash">rsync -avP project/ hpc:/path/to/work/project/    # to the cluster
+rsync -avP hpc:/path/to/work/results/ results/    # back to you
+</code></pre>
+<p>The slash at the end matters. <code>project/</code> copies what is <strong>inside</strong> the folder. <code>project</code> copies the folder itself. <code>-P</code> keeps half-copied files, so a big one can continue.</p>
+<h2 id="many-small-files-pack-them">Many small files: pack them</h2>
+<p>Each file needs its own open, write and close on the other side. A thousand small files are slow on any network. Send them as one stream instead:</p>
+<pre><code class="language-bash">tar -czf - weather/ | ssh hpc 'tar -xzf - -C /path/to/work'
+</code></pre>
+<p>Measured with 1,000 weather files (39 MB in total):</p>
+<table><thead><tr><th>How</th><th>Time</th></tr></thead><tbody>
+<tr><td>one by one, <code>scp -r</code></td><td>56 s</td></tr>
+<tr><td>packed, <code>tar</code> through <code>ssh</code></td><td>2.5 s</td></tr>
+</tbody></table>
+<p><code>-z</code> compresses. It helps for text such as <code>.WTH</code>, <code>.csv</code> and logs. NetCDF4 and <code>.png</code> files are usually compressed already, so drop the <code>z</code> for those.</p>
+<h2 id="the-same-rule-inside-a-job">The same rule inside a job</h2>
+<p>Crop models write many small files per run. If 100 jobs do that on the parallel filesystem at once, everything slows down, for others too. Work on the node, then copy one packed file back:</p>
+<pre><code class="language-bash">WORK=$(mktemp -d /dev/shm/run.XXXXXX)
+trap 'rm -rf "$WORK"' EXIT          # clean up, also after an error
+cd "$WORK"
+# ... run the model here ...
+tar -czf "$SLURM_SUBMIT_DIR/outputs/run_$SLURM_JOB_ID.tar.gz" .
+</code></pre>
+<p>Next: <a href="lessons/03-environments.html">Environments</a>.</p>
+<div class="chapter-break"></div>
+<h1 id="environments">Environments</h1>
+<p>An environment is a private set of packages. One project can use xarray 2024 and another xarray 2026, and they do not fight.</p>
+<p>"It worked yesterday" on a cluster often means a different Python is running today. Check first:</p>
+<pre><code class="language-bash">which python
+python --version
+</code></pre>
+<h2 id="conda-from-a-file">Conda, from a file</h2>
+<p>Write down what you need in <code>environment.yml</code>:</p>
+<pre><code class="language-yaml">name: climate
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - xarray
+  - netcdf4
+  - dask
+  - rasterio
+  - geopandas
+</code></pre>
+<pre><code class="language-bash">conda env create -f environment.yml            # build it
+conda activate climate                         # use it
+conda env update -f environment.yml --prune    # after you edit the file
+conda env list                                 # what do I have
+</code></pre>
+<p>To add a package, edit the file and update. Keep the file in git with your code. Then you, or a colleague, can rebuild the same environment next year.</p>
+<blockquote class="callout callout-warning">
+<p class="callout-title">One channel, and as little pip as possible</p>
+<p>GDAL, rasterio and netCDF4 depend on shared C libraries. If conda installs one copy and pip another, imports start to fail in strange ways, sometimes weeks later. Take everything from <code>conda-forge</code>. Use pip only for a package conda-forge does not have, and list it under <code>pip:</code> in the same file.</p>
+</blockquote>
+<h2 id="venv-for-pure-python">venv, for pure Python</h2>
+<p>If you only need Python packages and no GDAL or NetCDF tools, the built-in <code>venv</code> is enough:</p>
+<pre><code class="language-bash">python3 -m venv .venv
+source .venv/bin/activate
+pip install numpy pandas
+pip freeze &gt; requirements.txt
+</code></pre>
+<p>To throw it away, delete the <code>.venv</code> folder.</p>
+<h2 id="inside-a-job">Inside a job</h2>
+<p>A job does not always read the same start-up files as your terminal, so <code>conda activate</code> can fail there. The safest way is to use the full path of the environment's Python:</p>
+<pre><code class="language-bash">~/.conda/envs/climate/bin/python scripts/run.py
+</code></pre>
+<p><code>conda env list</code> prints that path. If your script also needs programs from the environment, such as <code>cdo</code>, activate it like this:</p>
+<pre><code class="language-bash">source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate climate
+set -u        # after the activation: some activation scripts use unset variables
+</code></pre>
+<div class="quiz" id="quiz-1">
+<p class="quiz-title">Quiz</p>
+<div class="quiz-q">
+<p class="quiz-question">You need rasterio in a conda environment that already has GDAL. What is the best way?</p>
+<ul class="quiz-options">
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span><code>pip install rasterio</code></span></label></li>
+<li data-correct="true"><label><input type="radio" name="quiz-1-0"><span>Add <code>rasterio</code> to environment.yml and update from conda-forge</span></label></li>
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span>Install it in the base environment</span></label></li>
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span>Copy it from a colleague's folder</span></label></li>
+</ul>
+<details class="quiz-answer"><summary>Show answer</summary><p>Add <code>rasterio</code> to environment.yml and update from conda-forge</p></details>
+</div>
+</div>
+<p>Next: <a href="lessons/04-slurm.html">Slurm: run a job</a>.</p>
+<div class="chapter-break"></div>
+<h1 id="slurm-run-a-job">Slurm: run a job</h1>
+<p>Slurm shares the compute nodes between everyone. You describe what you need in a script. Slurm finds a node and runs it.</p>
+<h2 id="a-first-job">A first job</h2>
+<p>Save this as <code>hello.sbatch</code>:</p>
+<pre><code class="language-bash">#!/bin/bash
+#SBATCH --job-name=hello
+#SBATCH --output=logs/%x_%j.out
+#SBATCH --time=00:10:00
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=2G
+
+set -eo pipefail
+echo "running on $(hostname)"
+date
+</code></pre>
+<pre><code class="language-bash">mkdir -p logs            # first!
+sbatch hello.sbatch
+</code></pre>
+<blockquote class="callout callout-warning">
+<p class="callout-title">Create the log folder before you submit</p>
+<p>Slurm opens the log file before your script starts. If <code>logs/</code> does not exist, the job fails and there is no log to tell you why. A <code>mkdir</code> inside the script comes too late. <code>tk submit</code> does this step for you.</p>
+</blockquote>
+<p>In file names, <code>%x</code> is the job name and <code>%j</code> the job number.</p>
+<h2 id="what-each-line-asks-for">What each line asks for</h2>
+<table><thead><tr><th>Line</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>--time=04:00:00</code></td><td>stop the job after 4 hours; <code>2-00:00:00</code> is two days</td></tr>
+<tr><td><code>--cpus-per-task=1</code></td><td>cores for your program</td></tr>
+<tr><td><code>--mem=2G</code></td><td>memory for the job on each node</td></tr>
+<tr><td><code>--partition=cpu</code></td><td>which group of nodes</td></tr>
+<tr><td><code>--account=my_account</code></td><td>which project the time is charged to</td></tr>
+<tr><td><code>--exclude=node05</code></td><td>do not use this node</td></tr>
+</tbody></table>
+<p>Your partitions, and the accounts you may use:</p>
+<pre><code class="language-bash">sinfo -s
+sacctmgr show assoc user=$USER format=account,partition,qos,maxwall
+</code></pre>
+<h2 id="watch-it">Watch it</h2>
+<pre><code class="language-bash">squeue --me              # waiting and running jobs
+scancel 12345            # stop one
+sacct -j 12345 -X        # what happened to it, also after it ended
+</code></pre>
+<p><code>squeue</code> forgets a job soon after it ends. <code>sacct</code> remembers. If a job "disappeared", ask <code>sacct</code>.</p>
+<table><thead><tr><th>State</th><th>Meaning</th><th>Do this</th></tr></thead><tbody>
+<tr><td><code>PENDING</code></td><td>waiting</td><td>see the reason, below</td></tr>
+<tr><td><code>RUNNING</code></td><td>running</td><td>follow the log</td></tr>
+<tr><td><code>COMPLETED</code></td><td>the script ended without an error code</td><td>still check the results</td></tr>
+<tr><td><code>FAILED</code></td><td>an error code</td><td>read the end of the log</td></tr>
+<tr><td><code>TIMEOUT</code></td><td>reached <code>--time</code></td><td>ask for more time, or split the work</td></tr>
+<tr><td><code>OUT_OF_MEMORY</code></td><td>used more than allowed</td><td>raise <code>--mem</code></td></tr>
+<tr><td><code>NODE_FAIL</code></td><td>the node broke</td><td>submit again</td></tr>
+</tbody></table>
+<h2 id="why-is-it-waiting">Why is it waiting?</h2>
+<p>The last column of <code>squeue</code> gives the reason. <code>tk why</code> explains it in words.</p>
+<table><thead><tr><th>Reason</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>Priority</code></td><td>others are ahead of you; wait</td></tr>
+<tr><td><code>Resources</code></td><td>you are next, but nothing is free; ask for less to start sooner</td></tr>
+<tr><td><code>AssocMaxWallDurationPerJobLimit</code></td><td><code>--time</code> is longer than your account allows: it will <strong>never</strong> start</td></tr>
+<tr><td><code>DependencyNeverSatisfied</code></td><td>the job it waits for failed: it will <strong>never</strong> start</td></tr>
+<tr><td><code>ReqNodeNotAvail</code></td><td>a node you asked for is down or reserved</td></tr>
+</tbody></table>
+<h2 id="run-one-job-after-another">Run one job after another</h2>
+<pre><code class="language-bash">first=$(sbatch --parsable prepare.sbatch)
+sbatch --dependency=afterok:$first analyse.sbatch
+</code></pre>
+<p><code>afterok</code> starts the second job only if the first one succeeded. <code>afterany</code> starts it in any case.</p>
+<blockquote class="callout callout-tip">
+<p class="callout-title">COMPLETED does not mean correct</p>
+<p>Slurm looks only at the exit code. A script that ends with <code>echo done</code> counts as completed, even if the model crashed in the middle. <code>set -eo pipefail</code> at the top makes the script stop at the first error. Also count your output files.</p>
+</blockquote>
+<div class="quiz" id="quiz-1">
+<p class="quiz-title">Quiz</p>
+<div class="quiz-q">
+<p class="quiz-question">Your job failed at once and there is no log file. What do you check first?</p>
+<ul class="quiz-options">
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span>The memory request</span></label></li>
+<li data-correct="true"><label><input type="radio" name="quiz-1-0"><span>Whether the folder in <code>--output</code> existed when you submitted</span></label></li>
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span>The Python version</span></label></li>
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span>The network</span></label></li>
+</ul>
+<details class="quiz-answer"><summary>Show answer</summary><p>Whether the folder in <code>--output</code> existed when you submitted</p></details>
+</div>
+</div>
+<p>Next: <a href="lessons/05-arrays.html">Many jobs: arrays and sizing</a>.</p>
+<div class="chapter-break"></div>
+<h1 id="many-jobs-arrays-and-sizing">Many jobs: arrays and sizing</h1>
+<h2 id="one-script-many-tasks">One script, many tasks</h2>
+<pre><code class="language-bash">#SBATCH --array=0-99%10
+#SBATCH --output=logs/%x_%A_%a.out
+</code></pre>
+<p>This starts 100 tasks, numbered 0 to 99, with at most 10 running at once. Each task finds its own number in <code>$SLURM_ARRAY_TASK_ID</code>. In the log name, <code>%A</code> is the array number and <code>%a</code> the task number.</p>
+<p>A simple way to give each task its own work is a list with one line per task:</p>
+<pre><code class="language-bash">SITE=$(sed -n "$((SLURM_ARRAY_TASK_ID + 1))p" sites.txt)
+python run_site.py "$SITE"
+</code></pre>
+<p>There is a limit on the highest task number:</p>
+<pre><code class="language-bash">scontrol show config | grep MaxArraySize
+</code></pre>
+<h2 id="put-several-runs-in-one-task">Put several runs in one task</h2>
+<p>If one run takes 20 seconds, do not start 5,000 tasks. Starting a task has a cost, and the scheduler is shared. Do about 20 runs in each task:</p>
+<pre><code class="language-bash">PER_TASK=20
+START=$((SLURM_ARRAY_TASK_ID * PER_TASK + 1))
+sed -n "${START},$((START + PER_TASK - 1))p" sites.txt | while read -r SITE; do
+  [ -s "outputs/$SITE.csv" ] &amp;&amp; continue      # already done
+  timeout 600 python run_site.py "$SITE" &lt; /dev/null || echo "$SITE" &gt;&gt; "failed_$SLURM_ARRAY_TASK_ID.txt"
+done
+</code></pre>
+<p>Three details make this safe:</p>
+<ul>
+<li><strong>Already done?</strong> Skip it. After a crash you submit the same script again, and only the gaps are filled.</li>
+<li><strong><code>timeout</code></strong> stops one stuck run, so the other 19 still finish.</li>
+<li><strong><code>&lt; /dev/null</code></strong> keeps the program from eating the list that the loop reads.</li>
+</ul>
+<p>Write each result to a temporary name first and rename it at the end. Then a half-written file never looks finished.</p>
+<h2 id="ask-for-the-right-size">Ask for the right size</h2>
+<p>Run <strong>one</strong> task first, then look at what it used:</p>
+<pre><code class="language-bash">sbatch --array=0 run.sbatch
+sacct -j 12345 -o JobID,Elapsed,TotalCPU,AllocCPUS,ReqMem,MaxRSS --units=G
+</code></pre>
+<table><thead><tr><th>Ask for</th><th>Rule</th></tr></thead><tbody>
+<tr><td><code>--mem</code></td><td><code>MaxRSS</code> x 1.3</td></tr>
+<tr><td><code>--time</code></td><td>time of the slowest task x 1.5</td></tr>
+<tr><td><code>--cpus-per-task</code></td><td><code>TotalCPU</code> / <code>Elapsed</code>, rounded up</td></tr>
+</tbody></table>
+<p><code>tk eff</code> does this sum for you.</p>
+<blockquote class="callout callout-important">
+<p class="callout-title">More CPUs do not make a program faster</p>
+<p>Most Python scripts, R scripts and crop models use one core. If you ask for 8, seven sit idle and nobody else can use them. If your tasks disturb each other because they all read and write at once, lower the number after <code>%</code> instead.</p>
+</blockquote>
+<p>Some libraries do the opposite and start one thread for every core they see. Tell them your limit:</p>
+<pre><code class="language-bash">export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
+export OPENBLAS_NUM_THREADS=$SLURM_CPUS_PER_TASK
+export MKL_NUM_THREADS=$SLURM_CPUS_PER_TASK
+</code></pre>
+<h2 id="change-it-while-it-runs">Change it while it runs</h2>
+<pre><code class="language-bash">scontrol update JobId=12345 ArrayTaskThrottle=5   # at most 5 at once from now on
+scancel 12345_7                                   # stop only task 7
+scancel 12345_[20-39]                             # stop a group
+</code></pre>
+<p>If hundreds of tasks are writing data, stop them in groups and wait a little between groups. Stopping all of them in the middle of writing can leave stuck processes, and Slurm may take the node out of service.</p>
+<div class="quiz" id="quiz-1">
+<p class="quiz-title">Quiz</p>
+<div class="quiz-q">
+<p class="quiz-question">Your R script uses one core. Your tasks slow each other down because they all read the same disk. What do you change?</p>
+<ul class="quiz-options">
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span><code>--cpus-per-task=8</code>, to spread them out</span></label></li>
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span><code>--mem=64G</code></span></label></li>
+<li data-correct="true"><label><input type="radio" name="quiz-1-0"><span>A lower number after <code>%</code> in <code>--array</code></span></label></li>
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span>Nothing; Slurm handles it</span></label></li>
+</ul>
+<details class="quiz-answer"><summary>Show answer</summary><p>A lower number after <code>%</code> in <code>--array</code></p></details>
+</div>
+</div>
+<p>Next: <a href="lessons/06-builder.html">Job script builder</a>.</p>
+<div class="chapter-break"></div>
+<h1 id="job-script-builder">Job script builder</h1>
+<p>Fill in the form and copy the script. Everything happens in your browser, and nothing is sent anywhere.</p>
+<div id="sbatch-builder"><noscript>The builder needs JavaScript.</noscript></div>
+<script src="lessons/../builder/builder.js"></script>
+<p>The names here are examples. Use the partition and account of your own cluster (<a href="lessons/15-map-your-cluster.html">how to find them</a>). Leave a box empty to leave out the line.</p>
+<p>With the toolkit installed, <code>tk job</code> asks the same questions in the terminal and fills in your cluster's names.</p>
+<p>Next: <a href="lessons/07-install.html">Install and settings</a>.</p>
+<div class="chapter-break"></div>
+<h1 id="install-and-settings">Install and settings</h1>
+<p><code>tk</code> is a folder of small Bash and Python programs. You do not need administrator rights. You need Bash 4.4 or newer, GNU coreutils and Python 3.9 or newer, which nearly every Linux cluster has.</p>
+<h2 id="install">Install</h2>
+<p>On the cluster:</p>
+<pre><code class="language-bash">git clone https://github.com/Ongevic/hpc-toolkit.git ~/hpc-toolkit
+cd ~/hpc-toolkit
+cp etc/site.conf.example etc/site.conf
+cp etc/nodes.conf.example etc/nodes.conf
+</code></pre>
+<p>Add these lines to the end of <code>~/.bashrc</code>:</p>
+<pre><code class="language-bash">export TK_ROOT=$HOME/hpc-toolkit
+export PATH=$TK_ROOT/bin:$PATH
+source $TK_ROOT/etc/tk-completion.bash
+source $TK_ROOT/lib/hpctools.sh
+</code></pre>
+<p>Then load it and build the command list:</p>
+<pre><code class="language-bash">source ~/.bashrc
+tk index --rebuild
+tk
+</code></pre>
+<h2 id="tell-it-about-your-cluster">Tell it about your cluster</h2>
+<p>Open <code>etc/site.conf</code>:</p>
+<table><thead><tr><th>Setting</th><th>What to write</th></tr></thead><tbody>
+<tr><td><code>TK_DATA_ROOT</code></td><td>your folder on the big shared filesystem</td></tr>
+<tr><td><code>TK_SLURM_ACCOUNT</code></td><td>the account your jobs are charged to</td></tr>
+<tr><td><code>TK_SLURM_QOS</code></td><td>the QOS, if your cluster uses one</td></tr>
+<tr><td><code>TK_SLURM_PARTITIONS</code></td><td>your partitions; the first is the default</td></tr>
+<tr><td><code>TK_CONTAINER_MODULE</code></td><td>the module that gives you <code>singularity</code> or <code>apptainer</code></td></tr>
+<tr><td><code>TK_NODE_PREFIX</code></td><td>the letters in your node names: <code>node</code> for <code>node07</code></td></tr>
+<tr><td><code>TK_PYTHON</code></td><td>a Python that has xarray, netCDF4, dask, pandas and rasterio</td></tr>
+</tbody></table>
+<p>A setting you leave empty is left out of the job scripts. <a href="lessons/15-map-your-cluster.html">Map your own cluster</a> shows how to find the values.</p>
+<p><code>etc/nodes.conf</code> lists nodes that need a warning. It is explained in <a href="lessons/09-nodes-and-containers.html">Nodes and containers</a>. It may be empty.</p>
+<blockquote class="callout callout-note">
+<p class="callout-title">These two files stay with you</p>
+<p>Git ignores <code>site.conf</code> and <code>nodes.conf</code>. Your account name, paths and node names are not uploaded if you share your changes.</p>
+</blockquote>
+<h2 id="find-your-way">Find your way</h2>
+<table><thead><tr><th>Command</th><th>Shows</th></tr></thead><tbody>
+<tr><td><code>tk</code></td><td>the commands you use most</td></tr>
+<tr><td><code>tk all</code></td><td>every command, in groups</td></tr>
+<tr><td><code>tk cheat</code></td><td>one screen with examples</td></tr>
+<tr><td><code>tk help NAME</code></td><td>how one command works</td></tr>
+</tbody></table>
+<p>Press <code>Tab</code> after <code>tk</code> to complete command names.</p>
+<p>Next: <a href="lessons/08-job-loop.html">The daily job loop</a>.</p>
+<div class="chapter-break"></div>
+<h1 id="the-daily-job-loop">The daily job loop</h1>
+<table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+<tr><td><code>tk job</code></td><td>asks a few questions and writes a job script</td></tr>
+<tr><td><code>tk submit FILE</code></td><td>creates the log folder, then submits</td></tr>
+<tr><td><code>tk queue</code></td><td>your jobs and why they wait; <code>--watch</code> refreshes</td></tr>
+<tr><td><code>tk why</code></td><td>explains the waiting reason and how to fix it</td></tr>
+<tr><td><code>tk log</code></td><td>finds the log and shows the end; <code>-f</code> follows, <code>-e</code> shows errors</td></tr>
+<tr><td><code>tk eff</code></td><td>what the job used, next to what it asked for</td></tr>
+<tr><td><code>tk recent --failed</code></td><td>what failed in the last 24 hours</td></tr>
+<tr><td><code>tk kill job 12345</code></td><td>stops a job</td></tr>
+<tr><td><code>tk stale</code></td><td>your jobs older than a day</td></tr>
+</tbody></table>
+<p>For <code>why</code>, <code>log</code> and <code>eff</code> you can leave out the job number. They take your most recent job. For one task of an array, write <code>12345_3</code>.</p>
+<h2 id="example-a-job-that-never-starts">Example: a job that never starts</h2>
+<pre><code class="language-bash">tk why 12345
+</code></pre>
+<pre><code class="language-text">== 12345 (dssat_run): PENDING, reason: AssocMaxWallDurationPerJobLimit
+   --time is longer than your account/partition allows. This will NEVER start.
+   Use the right --account, or lower the limit:  scontrol update job=12345 TimeLimit=1-00:00:00
+</code></pre>
+<h2 id="example-a-job-that-asked-for-too-much">Example: a job that asked for too much</h2>
+<pre><code class="language-bash">tk eff 12345
+</code></pre>
+<pre><code class="language-text">== 12345
+JOBID              STATE             ELAPSED  CPUS   CPU%   REQMEM   MAXRSS   MEM%
+12345              COMPLETED         1:00:00     8    12%    16.0G     2.0G    12%
+tip: used at most 1.0 of 8 CPUs -&gt; --cpus-per-task=1 would do ...
+tip: peak memory 2.0G of 16.0G requested -&gt; --mem=3G leaves 30% headroom
+</code></pre>
+<p>Next time, ask for 1 CPU and 3 GB. The job starts sooner, and other people can use the rest.</p>
+<h2 id="without-tk">Without <code>tk</code></h2>
+<p>Each command is also a shell function: <code>submitjob</code>, <code>myqueue</code>, <code>whyjob</code>, <code>joblog</code>, <code>jobeff</code>, <code>recentjobs</code>. <code>hpchelp</code> lists them all.</p>
+<p>Next: <a href="lessons/09-nodes-and-containers.html">Nodes and containers</a>.</p>
+<div class="chapter-break"></div>
+<h1 id="nodes-and-containers">Nodes and containers</h1>
+<pre><code class="language-bash">tk nodes            # free cores on each node, and the queue
+tk nodes --best     # the node with the most free cores that can run containers
+tk nodes --exclude  # the nodes to avoid in a container job
+</code></pre>
+<p>Free cores are only half the story. If jobs are waiting ahead of you, they may take them first. That is why <code>tk nodes</code> shows the queue under the table.</p>
+<h2 id="the-node-that-looks-perfect-and-is-not">The node that looks perfect and is not</h2>
+<p>Sometimes one node is empty and every container job on it fails with:</p>
+<ul>
+<li>exit code <strong>127</strong></li>
+<li>an <strong>empty</strong> log</li>
+</ul>
+<p>It looks like your script is broken. Often the node is: it cannot look up your user name, and Singularity needs that. Because its jobs die at once, the node stays empty, and Slurm keeps sending you there.</p>
+<p>Check a node like this:</p>
+<pre><code class="language-bash">srun --nodelist=node05 --time=00:02:00 getent passwd "$(id -u)"
+</code></pre>
+<p>If it prints nothing, the lookup fails there. Add the node to <code>etc/nodes.conf</code>, with <strong>tabs</strong> between the three columns:</p>
+<pre><code class="language-text">node05	no	user lookup fails: exit 127, empty log
+</code></pre>
+<p>From now on <code>tk job</code> leaves that node out, and writes a comment above the line that says why. Tell your administrators too. When they have fixed it, remove the line: an old exclude list wastes good nodes.</p>
+<h2 id="working-with-images">Working with images</h2>
+<p>A <code>.sif</code> file is one packed image. Some clusters unpack it again on every call, which is slow. Unpack it once instead, and use the folder:</p>
+<pre><code class="language-bash">singularity build --sandbox containers/dssat containers/dssat.sif
+singularity exec containers/dssat ls /
+</code></pre>
+<p>Rules that save trouble:</p>
+<ul>
+<li>Keep the <code>.sif</code>. It is the original, and the folder can be made again.</li>
+<li>Keep one unpacked folder per model, and link to it from your projects.</li>
+<li>Never write results inside it. Connect your data folder instead:</li>
+</ul>
+<pre><code class="language-bash">singularity exec --bind "$PWD/data:/data" containers/dssat COMMAND
+</code></pre>
+<ul>
+<li>Use the cluster's own <code>module load singularity</code>. A version you built yourself on the login node may not start on the compute nodes, because their system libraries can be older.</li>
+</ul>
+<p>Next: <a href="lessons/10-climate-files.html">Check climate files</a>.</p>
+<div class="chapter-break"></div>
+<h1 id="check-climate-files">Check climate files</h1>
+<p>A file with the wrong unit does not crash a crop model. It gives a yield that looks normal and is wrong. So look first:</p>
+<pre><code class="language-bash">tk peek weather.nc
+</code></pre>
+<p>It prints the variables, the grid, the dates, and the lowest, mean and highest values. Lines that start with <code>!!</code> need your attention.</p>
+<table><thead><tr><th>You see</th><th>Probably</th><th>Fix</th></tr></thead><tbody>
+<tr><td>solar radiation up to 300</td><td>W m-2, but the model wants MJ m-2 per day</td><td>x 0.0864</td></tr>
+<tr><td>solar radiation up to 3</td><td>converted twice</td><td>go back to the original</td></tr>
+<tr><td>rain of 0.0001</td><td>kg m-2 s-1</td><td>x 86,400 for mm per day</td></tr>
+<tr><td>temperature near 290</td><td>Kelvin</td><td>- 273.15</td></tr>
+<tr><td>no 29 February</td><td>a <code>noleap</code> calendar</td><td>decide how to handle leap days</td></tr>
+</tbody></table>
+<blockquote class="callout callout-warning">
+<p class="callout-title">The two radiation errors go in opposite directions</p>
+<p>W m-2 read as MJ gives the crop about 11.6 times too much light. Converting twice gives it about 11.6 times too little. A label in the file can be wrong, so trust the values more than the label.</p>
+</blockquote>
+<p><code>tk peek</code> cannot see everything. If evapotranspiration sits in the rain column, the unit is right and the numbers are possible. Ask yourself: does it have dry days?</p>
+<h2 id="merge-average-shift">Merge, average, shift</h2>
+<p>For clusters without CDO:</p>
+<pre><code class="language-bash">tk climate merge -o all.nc year_*.nc                 # join files in time
+tk climate daily --how mean -o day.nc hourly.nc      # hourly to daily mean
+tk climate daily --how max -o tmax.nc hourly.nc      # daily maximum
+tk climate shift --hours 3 -o local.nc utc.nc        # move to local time
+tk climate recipes                                   # CDO commands and their match here
+</code></pre>
+<blockquote class="callout callout-note">
+<p class="callout-title">Local days</p>
+<p>If your data are in UTC and your site is not, shift the time <strong>before</strong> you make daily values. Otherwise a "day" mixes two local days.</p>
+</blockquote>
+<h2 id="cut-out-your-region">Cut out your region</h2>
+<p>Global files are mostly ocean and other continents. Write your box once, in <code>domain.yaml</code> under your raw data folder:</p>
+<pre><code class="language-yaml">bbox: {north: 10.0, south: 5.0, west: 30.0, east: 36.0}
+</code></pre>
+<pre><code class="language-bash">tk clip_to_domain.py --commons "$TK_DATA_ROOT/data/raw" --domain myregion --manifest files.tsv --dry-run
+</code></pre>
+<p><code>files.tsv</code> has one line per file: path, model, scenario and variable, with tabs between them. Remove <code>--dry-run</code> to start. You can run it again at any time, because finished files are skipped.</p>
+<blockquote class="callout callout-note">
+<p class="callout-title">A box across longitude 0</p>
+<p>If the file counts longitude from 0 to 360, a box from 5° W to 5° E is in two pieces. The tool stops with "empty selection" instead of giving you half the area. Cut the two sides separately.</p>
+</blockquote>
+<div class="quiz" id="quiz-1">
+<p class="quiz-title">Quiz</p>
+<div class="quiz-q">
+<p class="quiz-question">Solar radiation in your file peaks at 28, and the label says W m-2. What do you do?</p>
+<ul class="quiz-options">
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span>Multiply by 0.0864, because the label says W m-2</span></label></li>
+<li data-correct="true"><label><input type="radio" name="quiz-1-0"><span>Do not convert: 28 is a normal daily maximum in MJ m-2, so the label is probably wrong</span></label></li>
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span>Divide by 0.0864</span></label></li>
+<li data-correct="false"><label><input type="radio" name="quiz-1-0"><span>Delete the file</span></label></li>
+</ul>
+<details class="quiz-answer"><summary>Show answer</summary><p>Do not convert: 28 is a normal daily maximum in MJ m-2, so the label is probably wrong</p></details>
+</div>
+</div>
+<p>Next: <a href="lessons/11-projects.html">Projects, cleaning and pushing</a>.</p>
+<div class="chapter-break"></div>
+<h1 id="projects-cleaning-and-pushing">Projects, cleaning and pushing</h1>
+<h2 id="start-a-project">Start a project</h2>
+<pre><code class="language-bash">tk new maize_trial --dry-run    # show what it would do
+tk new maize_trial              # do it
+</code></pre>
+<p>You get a folder on the big filesystem, a link to it in your home, a settings file, a job script and a git repository. Large data is kept out of git. <a href="lessons/13-layout.html">Folder layout</a> explains each folder.</p>
+<p>If you leave out the name, <code>tk new</code> asks you everything.</p>
+<h2 id="free-some-space">Free some space</h2>
+<pre><code class="language-bash">tk clean            # shows what it would delete
+tk clean --yes      # deletes it
+</code></pre>
+<p>It looks only in your scratch folder, and takes only things older than 7 days (<code>--days</code> changes that).</p>
+<blockquote class="callout callout-important">
+<p class="callout-title">Why it looks deep inside each folder</p>
+<p>The date of a folder does not change when a job writes in a folder <strong>below</strong> it. A folder can look a month old while a job is writing in it right now. <code>tk clean</code> checks every file inside, and keeps anything newer than the start of your oldest running job. If Slurm does not answer, it deletes nothing.</p>
+</blockquote>
+<p>Programs that delete by the folder's own date do not have this protection. Think of this before you write a clean-up script yourself.</p>
+<h2 id="push-to-github">Push to GitHub</h2>
+<pre><code class="language-bash">tk secrets setup            # once: installs git-secrets in your home
+tk push -m "Add soil step"
+</code></pre>
+<p>Before anything leaves the cluster, <code>tk push</code>:</p>
+<ol>
+<li>looks for passwords, keys and tokens in your files</li>
+<li>looks for them in the commits you have not pushed yet</li>
+<li>creates a new branch if you are on <code>main</code></li>
+<li>pushes, and never with force</li>
+</ol>
+<blockquote class="callout callout-warning">
+<p class="callout-title">Deleting a password from a file is not enough</p>
+<p>If it was ever committed, it is still in the history. Change the password at the service first. Then clean the history.</p>
+</blockquote>
+<p>Keep keys in a file such as <code>~/.secrets</code>, readable only by you (<code>chmod 600 ~/.secrets</code>), and never in a project folder.</p>
+<p>Next: <a href="lessons/12-crop-models.html">Run thousands of simulations</a>.</p>
+<div class="chapter-break"></div>
+<h1 id="run-thousands-of-simulations">Run thousands of simulations</h1>
+<p>One crop-model run is short. A study with many sites, years and scenarios is not. Most of the time is often not lost in the model, but in what happens around it: starting a container, starting the program, and writing small files.</p>
+<h2 id="start-once-run-many">Start once, run many</h2>
+<table><thead><tr><th>Model</th><th>What costs time</th><th>What helps</th></tr></thead><tbody>
+<tr><td>DSSAT</td><td>one start per call</td><td>put all seasons of a site in one batch file (<code>DSSBatch.v48</code>)</td></tr>
+<tr><td>APSIM Next Generation</td><td>several seconds to start .NET</td><td>put many simulations in one <code>.apsimx</code> file</td></tr>
+<tr><td>STICS</td><td>the container around it</td><td>run the program directly, if your build allows it</td></tr>
+</tbody></table>
+<p>Measured on one cluster, with the same 8 wheat simulations in APSIM:</p>
+<table><thead><tr><th>How</th><th>Total</th><th>Each</th></tr></thead><tbody>
+<tr><td>8 separate calls</td><td>91 s</td><td>11.4 s</td></tr>
+<tr><td>one file, 1 CPU</td><td>42 s</td><td>5.3 s</td></tr>
+<tr><td>one file, 4 CPUs</td><td>25 s</td><td>3.1 s</td></tr>
+<tr><td>one file, 8 CPUs</td><td>28 s</td><td>3.5 s</td></tr>
+</tbody></table>
+<p>One file is twice as fast on the same core. After 4 CPUs there is nothing more to win, because all runs write to the same database.</p>
+<p>For STICS on the same cluster, one site took 52 s through the container and 3.3 s without it, with identical results. Measure yours, because clusters differ.</p>
+<blockquote class="callout callout-important">
+<p class="callout-title">Tell APSIM how many cores it may use</p>
+<p><code>Models</code> uses every core it can see. On some clusters that is the whole node, even if you asked for one core. Always pass the number:</p>
+<pre><code class="language-bash">Models run.apsimx --cpu-count "$SLURM_CPUS_PER_TASK"
+</code></pre>
+</blockquote>
+<h2 id="a-pattern-that-works">A pattern that works</h2>
+<ol>
+<li><strong>Group.</strong> About 20 sites in one task, with a limit such as <code>--array=0-49%20</code>.</li>
+<li><strong>Work on the node.</strong> Use <code>/dev/shm</code> or <code>/tmp</code>, and copy one packed file back at the end.</li>
+<li><strong>One core per task</strong>, unless you measured that more helps.</li>
+<li><strong><code>timeout</code></strong> around each run. Write down the failure and go on.</li>
+<li><strong>Skip what is done</strong>, so you can submit again after a crash.</li>
+<li><strong>Try one task first</strong> and use its numbers to set <code>--mem</code> and <code>--time</code>.</li>
+</ol>
+<p><a href="lessons/05-arrays.html">Many jobs</a> has the code for each step.</p>
+<h2 id="is-it-complete">Is it complete?</h2>
+<p><code>COMPLETED</code> in Slurm says only that the script ended. Count the results:</p>
+<pre><code class="language-bash">wc -l &lt; sites.txt                          # how many should there be
+find outputs -name '*.csv' -size +0 | wc -l   # how many are there, not empty
+cat failed_*.txt 2&gt;/dev/null | wc -l       # how many wrote a failure
+</code></pre>
+<p>Then look at the results themselves:</p>
+<ul>
+<li>Compare with your <strong>list of sites</strong>, not with a list that the job made. A job cannot report what it never tried.</li>
+<li>Look at failures by node. If they are all on one node, the node is the problem.</li>
+<li>Check a few yields against something you know. Zero everywhere, or the same number everywhere, is not a result.</li>
+</ul>
+<blockquote class="callout callout-tip">
+<p class="callout-title">If you change the input and the yield does not move</p>
+<p>Then the model probably did not read your change. Look in the model's own output for the value it used, before you explain the result.</p>
+</blockquote>
+<p>Next: <a href="lessons/13-layout.html">Folder layout</a>.</p>
+<div class="chapter-break"></div>
+<h1 id="folder-layout">Folder layout</h1>
+<p><code>tk new</code> creates this layout, and the other tools expect it.</p>
+<h2 id="two-places">Two places</h2>
+<table><thead><tr><th>Where</th><th>Use for</th></tr></thead><tbody>
+<tr><td>home</td><td>code, settings, docs: small files, in git</td></tr>
+<tr><td>the parallel filesystem (<code>TK_DATA_ROOT</code>)</td><td>data, outputs, logs and containers</td></tr>
+</tbody></table>
+<p>The project lives in the second place. A link in your home points to it:</p>
+<pre><code class="language-text">~/myproject -&gt; $TK_DATA_ROOT/projects/myproject
+</code></pre>
+<h2 id="one-project">One project</h2>
+<pre><code class="language-text">projects/myproject/
+├── data/           links to shared raw data, never copies
+├── scripts/        code only: no logs, no results
+├── configs/        settings and project.yaml
+├── outputs/        model results
+├── logs/           Slurm logs
+├── intermediates/  can be made again, so can be deleted
+└── docs/
+</code></pre>
+<h2 id="shared-raw-data">Shared raw data</h2>
+<pre><code class="language-text">data/raw/
+├── climate/&lt;dataset&gt;/&lt;region&gt;/&lt;model&gt;/&lt;scenario&gt;/&lt;variable&gt;/
+├── geo/
+├── soil/
+└── domains/&lt;region&gt;/domain.yaml
+</code></pre>
+<ul>
+<li>Keep one copy of each dataset. Two copies drift apart, and then nobody knows which is right.</li>
+<li>The region is a level inside the dataset. One script can then go through every dataset in the same way.</li>
+<li>Make a dataset read-only only when it is finished. Before that, you break the jobs that still write to it.</li>
+</ul>
+<h2 id="before-you-delete">Before you delete</h2>
+<ol>
+<li>Is a job using it? Look at <code>squeue --me</code>.</li>
+<li>Compare the two copies in <strong>both</strong> directions. They may each have something the other lacks.</li>
+<li>"It is in git" is something to check: run <code>git status --short</code> and <code>git log</code>.</li>
+</ol>
+<div class="chapter-break"></div>
+<h1 id="when-something-fails">When something fails</h1>
+<p>What you see, why it happens, and what to do. All of these came up in real work.</p>
+<h2 id="jobs">Jobs</h2>
+<table><thead><tr><th>You see</th><th>Why</th><th>Do this</th></tr></thead><tbody>
+<tr><td>exit code 127, empty log</td><td>the node cannot look up your user, so the container does not start</td><td>leave the node out: <a href="lessons/09-nodes-and-containers.html">Nodes and containers</a></td></tr>
+<tr><td>exit code 127, <code>command not found</code> in the log</td><td>the program is not loaded in the job</td><td><code>module load</code> it in the script, or use its full path</td></tr>
+<tr><td>the job failed and there is no log</td><td>the folder in <code>--output</code> did not exist</td><td>create it before you submit, or use <code>tk submit</code></td></tr>
+<tr><td>the job never starts</td><td>a limit, or a failed dependency</td><td><code>tk why</code></td></tr>
+<tr><td><code>OUT_OF_MEMORY</code>, or <code>Killed</code> in the log</td><td>too little memory</td><td>raise <code>--mem</code>; check with <code>tk eff</code></td></tr>
+<tr><td><code>module: command not found</code></td><td>the job did not read the system's start-up files</td><td><code>source /etc/profile.d/modules.sh</code> first (the path may differ)</td></tr>
+<tr><td><code>GLIBC_2.34 not found</code> on a compute node</td><td>the program was built on a newer system</td><td>build it inside a job, or use the cluster's module</td></tr>
+<tr><td>the script looks in the wrong folder</td><td>Slurm runs a copy of your script</td><td>use <code>$SLURM_SUBMIT_DIR</code>, not the script's own path</td></tr>
+</tbody></table>
+<h2 id="data">Data</h2>
+<table><thead><tr><th>You see</th><th>Why</th></tr></thead><tbody>
+<tr><td>radiation of 300 or more</td><td>W m-2 read as MJ m-2 per day</td></tr>
+<tr><td>almost no rain</td><td>kg m-2 s-1, needs x 86,400</td></tr>
+<tr><td>temperatures near 290</td><td>Kelvin</td></tr>
+<tr><td>dates drift by a day every four years</td><td>a <code>noleap</code> calendar read as real dates</td></tr>
+<tr><td>no dry days</td><td>evapotranspiration in the rain column</td></tr>
+</tbody></table>
+<p>See <a href="lessons/10-climate-files.html">Check climate files</a>.</p>
+<h2 id="files">Files</h2>
+<p><strong><code>Permission denied</code> when you delete your own file.</strong> The folder is read-only. <code>chmod -R u+w FOLDER</code>, then delete.</p>
+<p><strong><code>rsync --remove-source-files</code> copied everything and deleted nothing.</strong> The source folders are read-only. Make them writable before the move, and look at the exit code: 23 means part of it failed.</p>
+<p><strong><code>invalid option</code> for a file whose name starts with a dash.</strong> Put <code>--</code> before the name: <code>mv -- "$f" dest/</code>.</p>
+<p><strong><code>/usr/bin/env: 'bash\r'</code>.</strong> The file has Windows line endings. <code>sed -i 's/\r$//' FILE</code> fixes it.</p>
+<h2 id="compare-two-folders">Compare two folders</h2>
+<pre><code class="language-bash">(cd "$A" &amp;&amp; find . -type f | LC_ALL=C sort) &gt; a.txt
+(cd "$B" &amp;&amp; find . -type f | LC_ALL=C sort) &gt; b.txt
+LC_ALL=C comm -23 a.txt b.txt     # in A but not in B
+LC_ALL=C comm -13 a.txt b.txt     # in B but not in A
+</code></pre>
+<p>Do not use <code>ls</code> for this, because it hides files that start with a dot. This compares names only, so compare sizes or checksums too before you delete a copy.</p>
+<h2 id="git">Git</h2>
+<p><strong><code>Repository not found</code>, but it exists.</strong> Your key may belong to another repository. A deploy key works for one only.</p>
+<p><strong><code>Invalid preceding regular expression</code> on every commit.</strong> One of your <code>git-secrets</code> patterns is not valid. <code>(?i)</code> does not work there. Write <code>[Aa][Pp][Ii]</code> instead.</p>
+<div class="chapter-break"></div>
+<h1 id="map-your-own-cluster">Map your own cluster</h1>
+<p>Spend 15 minutes on this before your first big campaign. The answers go into <code>etc/site.conf</code> and into your job scripts. All of these commands only read.</p>
+<h2 id="names-and-limits">Names and limits</h2>
+<table><thead><tr><th>Question</th><th>Command</th></tr></thead><tbody>
+<tr><td>Which partitions are there, and how long may a job run?</td><td><code>sinfo -o "%P %l %D %c %m"</code></td></tr>
+<tr><td>Which accounts may I use?</td><td><code>sacctmgr show assoc user=$USER format=account,partition,qos,maxwall</code></td></tr>
+<tr><td>How large may an array be?</td><td><code>scontrol show config | grep MaxArraySize</code></td></tr>
+<tr><td>Is a node out of service, and why?</td><td><code>sinfo -R</code></td></tr>
+<tr><td>Where is there space?</td><td><code>df -h</code></td></tr>
+<tr><td>Which programs can I load?</td><td><code>module avail</code></td></tr>
+</tbody></table>
+<h2 id="what-the-cluster-does-not-protect-you-from">What the cluster does not protect you from</h2>
+<pre><code class="language-bash">scontrol show config | grep -E "SelectTypeParameters|UnkillableStepTimeout|HealthCheckProgram"
+</code></pre>
+<table><thead><tr><th>You see</th><th>What it means for you</th></tr></thead><tbody>
+<tr><td><code>SelectTypeParameters</code> without <code>Memory</code></td><td>Slurm does not count memory when it places jobs. Two big jobs can land on one node and both run out</td></tr>
+<tr><td><code>HealthCheckProgram = (null)</code></td><td>nothing looks for sick nodes, so you may notice first, when your job fails there</td></tr>
+</tbody></table>
+<p>Inside a small job, see how many cores your program can see:</p>
+<pre><code class="language-bash">srun --cpus-per-task=1 --time=00:02:00 nproc
+</code></pre>
+<p>If you asked for 1 and it prints the whole node, the limit is only a promise. Set thread numbers yourself, as in <a href="lessons/05-arrays.html">Many jobs</a>.</p>
+<h2 id="login-node-and-compute-node-are-not-always-the-same">Login node and compute node are not always the same</h2>
+<pre><code class="language-bash">ldd --version | head -1                              # on the login node
+srun --time=00:02:00 bash -c 'ldd --version | head -1'   # on a compute node
+</code></pre>
+<p>If the login node shows a higher number, compile your models inside a job. A program built on the login node may not start on the compute nodes.</p>
+<h2 id="write-it-down">Write it down</h2>
+<p>Keep a page like this for yourself, with a date. Clusters change, and an old note can be worse than none.</p>
+<pre><code class="language-text">Cluster:                       Checked on:
+Partition I use:               Longest job:
+Account:                       Largest array:
+Work folder:                   Backed up?  yes / no
+Container module:
+Nodes to avoid, and why:       Checked again on:
+</code></pre>
+<blockquote class="callout callout-warning">
+<p class="callout-title">Keep it private</p>
+<p>Addresses, user names and node problems do not belong on a public page.</p>
+</blockquote>
+<div class="chapter-break"></div>
+<h1 id="edit-this-site">Edit this site</h1>
+<p>Every page is a plain Markdown file in the <code>site/lessons</code> folder.</p>
+<h2 id="suggest-a-change">Suggest a change</h2>
+<p>Open the page's file on <a href="https://github.com/Ongevic/hpc-toolkit/tree/main/site/lessons">GitHub</a>, press the pencil, change the text and send the pull request. You do not need to install anything.</p>
+<h2 id="add-a-page">Add a page</h2>
+<ol>
+<li>Write <code>site/lessons/17-my-page.md</code>.</li>
+<li>Add it to <code>site/SUMMARY.md</code>. That file is the menu.</li>
+</ol>
+<pre><code class="language-markdown">- [My page](lessons/17-my-page.md)
+</code></pre>
+<h2 id="blocks-you-can-use">Blocks you can use</h2>
+<p>A coloured note:</p>
+<pre><code class="language-markdown">&gt; [!tip] A short title
+&gt; The text.
+</code></pre>
+<p>It can be <code>note</code>, <code>tip</code>, <code>important</code>, <code>warning</code> or <code>caution</code>.</p>
+<p>A question with one right answer:</p>
+<pre><code class="language-markdown">```quiz
+What does `pwd` show?
+- [x] The folder you are in
+- [ ] Your password
+```
+</code></pre>
+<p>A drawing: write a <code>mermaid</code> flowchart in a code block.</p>
+<h2 id="build-the-site">Build the site</h2>
+<p>The site is made with mdforge, a small site builder by the author:</p>
+<pre><code class="language-bash">python tools/build_site.py
+</code></pre>
+<p>This checks the links and writes the pages to <code>docs/</code>, which GitHub shows as the website. If you do not have mdforge, change only the Markdown and leave the building to the author.</p>
+</article>
+<nav class="nav-wrapper" aria-label="Chapter navigation">
+</nav>
+</main>
+</div>
+<nav class="nav-wide-wrapper" aria-label="Chapter navigation">
+</nav>
+</div>
+</div>
+<script>window.MDFORGE_ROOT="";window.MDFORGE_SITE="hpc-guide-and-toolkit";</script>
+<script>
+(function () {
+  var root = window.MDFORGE_ROOT || "", data = window.MDFORGE_SEARCH || null, loading = false;
+  var input = document.getElementById("search"), out = document.getElementById("search-results");
+  if (!input || !out) return;
+  function esc(s) { return s.replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;"}[c]; }); }
+  function run() {
+    var q = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!q.length || !data) { out.innerHTML = ""; return; }
+    var hits = data.map(function (d) {
+      var t = d.title.toLowerCase(), b = d.text.toLowerCase(), s = 0;
+      for (var i = 0; i < q.length; i++) {
+        var w = q[i], ti = t.indexOf(w), bi = b.indexOf(w);
+        if (ti < 0 && bi < 0) return null;
+        s += (ti >= 0 ? 5 : 0) + (bi >= 0 ? 1 : 0) + b.split(w).length / 50;
+      }
+      var p = Math.max(0, b.indexOf(q[0]) - 40);
+      return { d: d, s: s, snip: d.text.substr(p, 110) };
+    }).filter(Boolean).sort(function (a, b) { return b.s - a.s; }).slice(0, 12);
+    out.innerHTML = hits.length ? hits.map(function (h) {
+      return '<a href="' + root + h.d.url + '">' + esc(h.d.title) + "<small>" + esc(h.snip) + "</small></a>";
+    }).join("") : '<a>No results</a>';
+  }
+  // The index ships as search-index.js (assigns window.MDFORGE_SEARCH) so search also works when
+  // the site is opened straight from disk (file://), where fetch() of a JSON file is blocked.
+  // search.json stays as a fallback for http servers.
+  function fromJson() {
+    fetch(root + "search.json").then(function (r) { return r.json(); }).then(function (j) { data = j; run(); })
+      .catch(function () { out.innerHTML = "<a>Search index could not be loaded</a>"; });
+  }
+  function load() {
+    if (data || loading) return;
+    loading = true;
+    var s = document.createElement("script");
+    s.src = root + "search-index.js";
+    s.onload = function () { data = window.MDFORGE_SEARCH || null; if (data) run(); else fromJson(); };
+    s.onerror = fromJson;
+    document.head.appendChild(s);
+  }
+  input.addEventListener("focus", load);
+  input.addEventListener("input", function () { load(); run(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && document.activeElement !== input) { e.preventDefault(); input.focus(); }
+    if (e.key === "Escape") { input.value = ""; out.innerHTML = ""; }
+  });
+})();
+</script>
+<script>
+(function () {
+  // mdBook-like chrome: sidebar toggle, theme picker, search toggle, keyboard arrows,
+  // completion marks and progress. Everything is kept in localStorage (works on file://).
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  var html = document.documentElement, body = document.body;
+
+  // Sidebar
+  var anchor = document.getElementById("sidebar-toggle-anchor");
+  function sidebar(show, keep) {
+    body.classList.toggle("sidebar-visible", show);
+    body.classList.toggle("sidebar-hidden", !show);
+    if (anchor) anchor.checked = show;
+    if (keep) put("mdforge-sidebar", show ? "visible" : "hidden");
+  }
+  if (anchor) anchor.addEventListener("change", function () { sidebar(anchor.checked, true); });
+  var toggle = document.getElementById("sidebar-toggle");
+  if (toggle) toggle.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sidebar(!anchor.checked, true); } });
+  // On small screens a tap on the page closes the open sidebar.
+  var wrapper = document.getElementById("page-wrapper");
+  if (wrapper) wrapper.addEventListener("click", function () { if (window.innerWidth < 1080 && body.classList.contains("sidebar-visible")) sidebar(false, false); });
+
+  // Themes
+  var themes = ["light", "rust", "coal", "navy", "ayu"];
+  var popup = document.getElementById("theme-list"), tbtn = document.getElementById("theme-toggle");
+  function current() { var m = /book-(\w+)/.exec(html.className); return m ? m[1] : "light"; }
+  function mark() { [].forEach.call(document.querySelectorAll(".theme-popup .theme"), function (b) { b.classList.toggle("selected", b.id === "theme-" + current()); }); }
+  function setTheme(t) { if (themes.indexOf(t) < 0) return; html.className = html.className.replace(/book-\w+/, "book-" + t); put("mdforge-theme", t); mark(); }
+  function showPopup(open) { if (!popup) return; popup.classList.toggle("open", open); if (tbtn) tbtn.setAttribute("aria-expanded", open ? "true" : "false"); }
+  if (tbtn) tbtn.addEventListener("click", function (e) { e.stopPropagation(); showPopup(!popup.classList.contains("open")); });
+  if (popup) popup.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest(".theme") : null;
+    if (b) { setTheme(b.id.replace("theme-", "")); showPopup(false); }
+  });
+  document.addEventListener("click", function (e) { if (popup && !popup.contains(e.target)) showPopup(false); });
+  mark();
+
+  // Search bar: the icon or the s or / key opens it.
+  var sw = document.getElementById("search-wrapper"), sbtn = document.getElementById("search-toggle"), sin = document.getElementById("search");
+  function search(open) {
+    if (!sw) return;
+    sw.classList.toggle("hidden", !open);
+    if (sbtn) sbtn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open && sin) { sin.focus(); sin.dispatchEvent(new Event("focus")); }
+  }
+  if (sbtn) sbtn.addEventListener("click", function () { search(sw.classList.contains("hidden")); });
+
+  // Keys: arrows move between chapters, s or / opens search, Escape closes it.
+  document.addEventListener("keydown", function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    var t = e.target && e.target.tagName;
+    if (t === "INPUT" || t === "TEXTAREA") { if (e.key === "Escape") search(false); return; }
+    if (e.key === "s" || e.key === "S" || e.key === "/") { e.preventDefault(); search(true); return; }
+    var go = e.key === "ArrowLeft" ? document.querySelector("a[rel=prev]") : e.key === "ArrowRight" ? document.querySelector("a[rel=next]") : null;
+    if (go) { e.preventDefault(); location.href = go.href; }
+  });
+
+  // Border under the menu bar once the page scrolls.
+  var bar = document.getElementById("menu-bar");
+  function bordered() { if (bar) bar.classList.toggle("bordered", window.scrollY > 0); }
+  window.addEventListener("scroll", bordered, { passive: true }); bordered();
+
+  // Completion marks and progress.
+  var side = document.getElementById("sidebar");
+  if (!side) return;
+  var key = "mdforge:" + (window.MDFORGE_SITE || "site");
+  function load(name) { try { return JSON.parse(get(key + ":" + name) || "{}"); } catch (e) { return {}; } }
+  var links = [].slice.call(side.querySelectorAll(".chapter a[data-rel]"));
+  var here = links.filter(function (a) { return a.classList.contains("active"); })[0];
+  var done = load("done");
+  function id(a) { return a.getAttribute("data-rel") || a.getAttribute("href"); }
+  function paint() {
+    var n = 0;
+    links.forEach(function (a) { var d = !!done[id(a)]; a.classList.toggle("done", d); if (d) n++; });
+    var p = document.querySelector(".course-progress");
+    if (p) {
+      p.querySelector(".txt").textContent = n + " of " + links.length + " lessons done";
+      p.querySelector(".bar > span").style.width = (links.length ? (100 * n / links.length) : 0) + "%";
+    }
+    var btn = document.querySelector(".mark-done");
+    if (btn && here) { var d2 = !!done[id(here)]; btn.classList.toggle("is-done", d2); btn.textContent = d2 ? "✓ Completed" : "Mark as complete"; }
+  }
+  var btn = document.querySelector(".mark-done");
+  if (btn && here) btn.addEventListener("click", function () {
+    var k = id(here); if (done[k]) delete done[k]; else done[k] = 1;
+    put(key + ":done", JSON.stringify(done)); paint();
+  });
+  // Keep the sidebar where it was when moving between pages; else show the current chapter.
+  var box = side.querySelector(".sidebar-scrollbox"), sk = "mdforge-sidebar-scroll";
+  box.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("a")) { try { sessionStorage.setItem(sk, box.scrollTop); } catch (x) {} } }, { passive: true });
+  var top = null; try { top = sessionStorage.getItem(sk); sessionStorage.removeItem(sk); } catch (x) {}
+  if (top) box.scrollTop = +top; else if (here) { try { here.scrollIntoView({ block: "center" }); } catch (x) {} }
+  paint();
+})();
+</script>
+<script>window.addEventListener('load',function(){if(!/[?&]noprint/.test(location.search))setTimeout(function(){window.print()},300)});</script>
+</body>
+</html>

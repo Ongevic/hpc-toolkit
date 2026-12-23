@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# tk-push -- push work from the HPC to GitHub safely.
+#
+#   tk push [-m MSG] [-b BRANCH] [-r REMOTE] [--all] [--dry-run] [REPO]
+#
+# Scans the files and the unpushed commits for credentials BEFORE anything leaves
+# the machine, shows what would be pushed, refuses to push straight to the default branch, and never
+# force-pushes. Auth uses the git credential cache; if no remote is configured
+# it tells you the command to add one rather than guessing.
+set -euo pipefail
+
+MSG=""; BRANCH=""; REMOTE="origin"; ADDALL=0; DRY=0; REPO="$PWD"
+while (($#)); do
+  case "$1" in
+    -m|--message) MSG="$2"; shift 2 ;;
+    -b|--branch)  BRANCH="$2"; shift 2 ;;
+    -r|--remote)  REMOTE="$2"; shift 2 ;;
+    --all)        ADDALL=1; shift ;;
+    --dry-run)    DRY=1; shift ;;
+    -h|--help)    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "tk push: unknown flag $1" >&2; exit 1 ;;
+    *)  REPO="$1"; shift ;;
+  esac
+done
+
+g() { git -C "$REPO" "$@"; }
+g rev-parse --git-dir >/dev/null 2>&1 || { echo "not a git repo: $REPO" >&2; exit 1; }
+
+echo "repo    $REPO"
+
+# --- identity -------------------------------------------------------------
+if ! g config user.email >/dev/null 2>&1; then
+  echo "no git identity set. Run once:" >&2
+  echo "  git -C $REPO config user.name  \"Your Name\"" >&2
+  echo "  git -C $REPO config user.email \"you@users.noreply.github.com\"" >&2
+  exit 1
+fi
+echo "author  $(g config user.name) <$(g config user.email)>"
+
+# --- remote ---------------------------------------------------------------
+if ! g remote get-url "$REMOTE" >/dev/null 2>&1; then
+  echo
+  echo "no remote '$REMOTE'. Add one, then rerun:" >&2
+  echo "  git -C $REPO remote add $REMOTE https://github.com/<user>/<repo>.git" >&2
+  exit 1
+fi
+echo "remote  $REMOTE  $(g remote get-url "$REMOTE")"
+
+# --- branch: never commit straight onto the default branch ----------------
+CUR="$(g rev-parse --abbrev-ref HEAD)"
+DEFAULT="$(g symbolic-ref --quiet --short "refs/remotes/$REMOTE/HEAD" 2>/dev/null | sed "s|$REMOTE/||" || echo main)"
+if [ -z "$BRANCH" ] && [ "$CUR" = "$DEFAULT" ]; then
+  BRANCH="hpc/$(date +%Y%m%d-%H%M)"
+  echo "branch  on default '$DEFAULT' -> will create '$BRANCH'"
+else
+  BRANCH="${BRANCH:-$CUR}"
+  echo "branch  $BRANCH"
+fi
+case "$BRANCH" in "$DEFAULT"|main|master|HEAD)
+  echo "tk push: refusing to push to '$BRANCH'; pick another branch with -b" >&2; exit 1 ;;
+esac
+
+# --- secret scan BEFORE anything leaves ------------------------------------
+echo
+echo "secret scan"
+TKS="$(dirname "$0")/tk-secrets"
+[ -f "$TKS" ] || { echo "tk push: tk-secrets is missing - refusing to push unscanned" >&2; exit 1; }
+# A secret that was committed and later removed is still in the commits, so scan those too.
+outgoing() { g log -p --no-color HEAD --not --remotes="$REMOTE"; }
+if ! bash "$TKS" scan "$REPO" || ! outgoing | bash "$TKS" stdin "$REPO"; then
+  echo
+  echo "REFUSING TO PUSH: the scan failed or found a possible credential (see above)." >&2
+  echo "Fix it, or allowlist a false positive with:" >&2
+  echo "  git -C $REPO config --add secrets.allowed '<regex>'" >&2
+  exit 1
+fi
+
+# --- what would go --------------------------------------------------------
+echo
+echo "changes"
+g status --short | head -30
+NCH=$(g status --porcelain | wc -l)
+[ "$NCH" -eq 0 ] && echo "  (working tree clean)"
+
+if g rev-parse --verify "$REMOTE/$BRANCH" >/dev/null 2>&1; then
+  AHEAD=$(g rev-list --count "$REMOTE/$BRANCH..HEAD" 2>/dev/null || echo 0)
+  echo "  $AHEAD commit(s) ahead of $REMOTE/$BRANCH"
+else
+  echo "  new branch on the remote"
+fi
+
+if ((DRY)); then echo; echo "dry run - nothing committed or pushed"; exit 0; fi
+
+# --- commit (on the new branch, never on the default one) -----------------
+if [ "$NCH" -gt 0 ] && [ -z "$MSG" ]; then
+  echo; echo "tk push: -m MSG required (there are uncommitted changes)" >&2; exit 1
+fi
+[ "$BRANCH" = "$CUR" ] || g checkout -q -b "$BRANCH"
+
+if [ "$NCH" -gt 0 ]; then
+  if ((ADDALL)); then g add -A; else
+    g add -u
+    echo "  staged tracked changes only (--all to include new files)"
+  fi
+  g diff --cached --quiet || g commit -q -m "$MSG"
+  echo "  committed: $MSG"
+fi
+
+echo
+echo "pushing $BRANCH -> $REMOTE (no force)"
+g push --set-upstream "$REMOTE" "$BRANCH"
+echo "done."
+if command -v gh >/dev/null 2>&1; then echo "open a PR:  gh pr create --fill --head $BRANCH"; fi
